@@ -7,7 +7,7 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import com.rpm.prototype.NotchScene.Look;
+import com.rpm.prototype.NotchOffer.Look;
 
 /**
  * The receipt after an in-place change, and the alert controls (playground/notch-change.mjs is their copy). The
@@ -54,19 +54,19 @@ final class NotchChangeViews {
     View manage(NotchFrame.Managed m, NotchContent.Actions actions) {
         LinearLayout col = new LinearLayout(parts.context);
         FrameLayout face = parts.face(col);
-        boolean alarm = "alarm".equals(m.alert);
+        boolean alarm = "alarm".equals(m.alert());
         int accent = alarm ? NotchInk.ALARM : NotchInk.TASK;
         parts.bandSpeaks(face, m.spoken(), 0);
-        col.addView(parts.title(m.title));
+        col.addView(parts.title(m.title()));
         col.addView(parts.line(m.line(), alarm ? NotchInk.ALARM : NotchInk.WHITE_70));
-        col.addView(parts.controls(parts.pill(R.drawable.notch_ic_alert_off, "Turn off", "Turn off the alert for " + m.title, accent, true,
+        col.addView(parts.controls(parts.pill(R.drawable.notch_ic_alert_off, "Turn off", "Turn off the alert for " + m.title(), accent, true,
                 () -> actions.setAlert("off"))), parts.controlsAt(false));
         LinearLayout rows = parts.rows(true);
-        rows.addView(parts.row(alarm ? R.drawable.ic_notification : R.drawable.ic_clock, NotchInk.accent(alarm ? Look.REMINDER : Look.ALARM),
+        rows.addView(parts.row(alarm ? R.drawable.ic_notification : R.drawable.ic_clock, (alarm ? Look.REMINDER : Look.ALARM).accent(),
                 alarm ? "Make it a reminder" : "Make it a ringing alarm", alarm ? "Make it a reminder instead" : "Make it a ringing alarm instead",
                 () -> actions.setAlert(alarm ? "reminder" : "alarm")));
-        rows.addView(parts.row(R.drawable.ic_check, NotchInk.WHITE_60, "Done", "Done: " + m.title, actions::doneManaged));
-        rows.addView(parts.row(R.drawable.ic_open, NotchInk.WHITE_60, "Open", "Open " + m.title + " in the plan", actions::openManaged));
+        rows.addView(parts.row(R.drawable.ic_check, NotchInk.WHITE_60, "Done", "Done: " + m.title(), actions::doneManaged));
+        rows.addView(parts.row(R.drawable.ic_open, NotchInk.WHITE_60, "Open", "Open " + m.title() + " in the plan", actions::openManaged));
         col.addView(rows);
         return face;
     }

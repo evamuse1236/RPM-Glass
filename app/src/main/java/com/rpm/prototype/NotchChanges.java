@@ -4,6 +4,10 @@ import android.content.Context;
 import android.os.Handler;
 import android.os.SystemClock;
 
+import com.rpm.prototype.NotchOffer.Meter;
+import com.rpm.prototype.NotchOffer.PlannerRequest;
+import com.rpm.prototype.NotchOffer.ReceiptSpec;
+
 import org.json.JSONObject;
 
 /**
@@ -32,27 +36,26 @@ final class NotchChanges {
         return receipt;
     }
 
-    /** One glass toward today's goal; from the habit island, its meter shows the receipt. */
-    void drink(NotchWater.Status water, boolean meter) {
-        int count = water == null ? 0 : water.count, goal = water == null ? 8 : water.goal;
-        save("notch.drink", NotchActions.request("drink"), NotchReceipt.glass(count, goal, now(), meter));
-    }
-
-    /** Ticks a task occurrence the island shows (the hero, or the one in the alert controls). */
-    void done(NotchDay.Slot slot) {
-        if (slot == null || slot.task.fixed) return;
-        save("notch.done", NotchActions.request("done", "id", slot.task.id, "start", slot.start, "repeats", !slot.task.recurrence.isEmpty()),
-                NotchReceipt.done(slot.task.title, now()));
+    /** Saves a module's change and shows its receipt; from the habit island ({@code meter}), the meter shows it. */
+    void save(PlannerRequest request, ReceiptSpec spec, boolean meter) {
+        if (request instanceof PlannerRequest.Drink) {
+            Meter.Water w = spec.meter() instanceof Meter.Water x ? x : new Meter.Water(8, 1);
+            save("notch.drink", NotchActions.request("drink"), NotchReceipt.glass(w.count() - 1, w.goal(), now(), meter));
+        } else if (request instanceof PlannerRequest.Done d) {
+            JSONObject json = d.near()
+                    ? NotchActions.request("done", "id", d.id(), "start", d.start(), "repeats", d.repeats(), "near", true)
+                    : NotchActions.request("done", "id", d.id(), "start", d.start(), "repeats", d.repeats());
+            save("notch.done", json, NotchReceipt.done(spec.detail(), now()));
+        } else if (request instanceof PlannerRequest.SetAlert a) {
+            save("notch.alert_" + a.type(), NotchActions.request("alert", "id", a.id(), "type", a.type()), NotchReceipt.alert(a.type(), spec.detail(), now()));
+        } else {
+            throw new IllegalArgumentException("The notch cannot save " + request);
+        }
     }
 
     /** Ticks the task of an alert that fired at {@code when}: a snoozed alert fires late, so the occurrence may start earlier. */
     void doneAt(long taskId, String title, long when) {
         save("notch.alert_done", NotchActions.request("done", "id", taskId, "start", when, "near", true), NotchReceipt.done(title, now()));
-    }
-
-    /** "off", "reminder" or "alarm" for the occurrence's task; Android's schedule follows the saved store. */
-    void setAlert(NotchDay.Slot slot, String type) {
-        save("notch.alert_" + type, NotchActions.request("alert", "id", slot.task.id, "type", type), NotchReceipt.alert(type, slot.task.title, now()));
     }
 
     void undo() {

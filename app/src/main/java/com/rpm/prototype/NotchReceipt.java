@@ -74,7 +74,7 @@ final class NotchReceipt {
 
     /** "Alert off", "Reminder set" or "Ringing alarm set" for {@code title}. */
     static NotchReceipt alert(String type, String title, long now) {
-        String said = "off".equals(type) ? "Alert off" : NotchScene.alertName(type) + " set";
+        String said = "off".equals(type) ? "Alert off" : NotchOffer.Look.alertName(type) + " set";
         return new NotchReceipt(State.SAVING, type, said, title, null, now, 1f, 1f);
     }
 

@@ -98,7 +98,13 @@ function plannerCallers(source) {
 }
 
 test('only Log meal, Open, the task island\'s words and a long press on a drop open the planner; Glass, Done, alert changes and Undo save in place', () => {
-  assert.deepEqual(plannerCallers(java('NotchController')).sort(), ['holdDrop', 'holdDrop', 'logMeal', 'openHero', 'openManaged']);
+  assert.deepEqual(plannerCallers(java('NotchController')).sort(), ['openHero', 'openManaged', 'perform', 'perform', 'perform'],
+    'the planner opens only from an Open act, the day when there is no hero, and a managed alert');
+  const dir = new URL('../app/src/main/java/com/rpm/prototype/', import.meta.url);
+  const opens = fs.readdirSync(dir).filter(f => f.endsWith('.java'))
+    .flatMap(f => [...java(f.slice(0, -5)).matchAll(/new Act\.Open\(PlannerTarget\.(\w+)\(/g)].map(m => `${f.slice(0, -5)}:${m[1]}`));
+  assert.deepEqual(opens.sort(), ['MealsModule:meal', 'NotchSlotOffers:task', 'WaterModule:water'],
+    'Log meal, the task\'s Open and words, and a long press on the water drop are the only acts that open the planner');
   assert.deepEqual(plannerCallers(java('NotchAlerting')), ['openTask']);
   assert.deepEqual(plannerCallers(java('NotchChanges')), []);
   assert.deepEqual(plannerCallers(java('NotchRunner')), []);

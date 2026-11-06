@@ -132,12 +132,12 @@ public class NotchAlertRowsTest {
     @Test
     public void alertControlsNameTheAlertAsThePlannerDoesAndAReminderNeverSaysAlarm() throws Exception {
         NotchScene s = scene(day("reminder"), "2026-10-18T16:20");
-        NotchFrame.Managed reminder = new NotchFrame.Managed(s.hero, s.heroAt);
+        NotchFrame.Managed reminder = NotchFrame.Managed.of(s.hero, s.heroAt);
         assertEquals("Reminder", reminder.line());
         assertEquals("Reminder at 4:30 PM", reminder.spoken());
         assertFalse(reminder.line().toLowerCase().matches(".*(alarm|ringing).*"));
-        assertFalse(NotchParts.alertSpoken("reminder", "Call", "4:30 PM").toLowerCase().matches(".*(alarm|ringing).*"));
-        NotchFrame.Managed alarm = new NotchFrame.Managed(scene(day("alarm"), "2026-10-18T16:20").hero, "4:30 PM");
+        assertFalse(NotchSlotOffers.alertSpoken("reminder", "Call", "4:30 PM").toLowerCase().matches(".*(alarm|ringing).*"));
+        NotchFrame.Managed alarm = NotchFrame.Managed.of(scene(day("alarm"), "2026-10-18T16:20").hero, "4:30 PM");
         assertEquals("Ringing alarm", alarm.line());
         assertNotEquals(reminder.key(), alarm.key());
         NotchAlert fired = new NotchAlert(NotchAlert.Type.REMINDER, 2, "Call Prof. Rao", at("2026-10-18T16:30"), KOLKATA, false);
@@ -196,7 +196,7 @@ public class NotchAlertRowsTest {
 
     @Test
     public void theReceiptIslandRedrawsOnlyWhenItsWordsOrUndoChange() throws Exception {
-        NotchScene s = scene(day(null), "2026-10-18T16:05");
+        NotchOffer.Scene s = NotchModules.scene(NotchOffer.Inputs.of(day(null), at("2026-10-18T16:05"), KOLKATA, false), Collections.emptyMap());
         NotchReceipt saving = NotchReceipt.glass(1, 8, 5);
         String place = "cutout centre=540,52|1080|1.0";
         NotchFrame a = new NotchFrame(Mode.RECEIPT, s, null, null, null, saving);

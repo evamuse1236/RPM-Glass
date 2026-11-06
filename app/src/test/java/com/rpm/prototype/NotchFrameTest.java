@@ -32,8 +32,11 @@ public class NotchFrameTest {
     }
 
     private static NotchFrame frame(NotchData data, String local, Mode mode) {
-        NotchScene scene = new NotchScene(data, at(local), Collections.emptyMap(), KOLKATA, false);
-        return new NotchFrame(mode, scene, null, null);
+        return new NotchFrame(mode, scene(data, local), null, null);
+    }
+
+    private static NotchOffer.Scene scene(NotchData data, String local) {
+        return NotchModules.scene(NotchOffer.Inputs.of(data, at(local), KOLKATA, false), Collections.emptyMap());
     }
 
     @Test
@@ -139,8 +142,8 @@ public class NotchFrameTest {
     @Test
     public void renamingTheThirdRowRedrawsTheFrameNowThatThreeRowsShow() throws Exception {
         NotchData first = busyMealPlan(true, "Tea", false);
-        NotchScene scene = new NotchScene(first, at("2026-10-18T16:05"), Collections.emptyMap(), KOLKATA, false);
-        assertEquals(NotchScene.Look.MEAL, scene.rows.get(2).look);
+        NotchOffer.Scene scene = scene(first, "2026-10-18T16:05");
+        assertEquals(NotchOffer.Look.MEAL, scene.rows().get(2).look());
         assertNotEquals(frame(first, "2026-10-18T16:05", Mode.OPEN).key(PLACE),
                 frame(busyMealPlan(true, "Fruit", false), "2026-10-18T16:05", Mode.OPEN).key(PLACE));
     }
@@ -148,10 +151,10 @@ public class NotchFrameTest {
     @Test
     public void changingTheMealControlRedrawsEvenWhenNoMealRowFits() throws Exception {
         NotchData first = busyMealPlan(true, "Tea", true);
-        NotchScene scene = new NotchScene(first, at("2026-10-18T16:05"), Collections.emptyMap(), KOLKATA, false);
-        assertEquals(3, scene.rows.size());
-        assertTrue(scene.rows.stream().noneMatch(row -> row.look == NotchScene.Look.MEAL));
-        assertEquals("snack", scene.meal);
+        NotchOffer.Scene scene = scene(first, "2026-10-18T16:05");
+        assertEquals(3, scene.rows().size());
+        assertTrue(scene.rows().stream().noneMatch(row -> row.look() == NotchOffer.Look.MEAL));
+        assertEquals(new NotchOffer.Act.Open(NotchOffer.PlannerTarget.meal("snack")), scene.nudge().value().hold());
         assertNotEquals(frame(first, "2026-10-18T16:05", Mode.OPEN).key(PLACE),
                 frame(busyMealPlan(false, "Tea", true), "2026-10-18T16:05", Mode.OPEN).key(PLACE));
     }
@@ -181,7 +184,7 @@ public class NotchFrameTest {
     @Test
     public void reminderNeverSaysAlarm() throws Exception {
         NotchAlert reminder = new NotchAlert(NotchAlert.Type.REMINDER, 7, "Call the bank", at("2026-10-18T17:30"), KOLKATA, false);
-        NotchScene scene = new NotchScene(day(), at("2026-10-18T17:30"), Collections.emptyMap(), KOLKATA, false);
+        NotchOffer.Scene scene = scene(day(), "2026-10-18T17:30");
         NotchBand band = NotchBand.of(new NotchFrame(Mode.REMINDER, scene, reminder, null), 0);
         assertNotEquals("a reminder shows a bell, never the alarm clock", R.drawable.ic_clock, band.glyph);
         assertEquals(R.drawable.ic_notification, band.glyph);
@@ -202,7 +205,7 @@ public class NotchFrameTest {
         NotchBand band = NotchBand.of(open, 0);
         assertEquals(NotchBand.Disc.RING, band.disc);
         assertEquals(R.drawable.notch_ic_task, band.glyph);
-        assertEquals("the same value the pill shows", open.scene.pillValue, band.value);
+        assertEquals("the same value the pill shows", open.pillValue(), band.value);
         assertEquals("34m", band.value);
         assertEquals("tinted by kind: the notch's task blue", NotchInk.TASK, band.valueColor);
         assertEquals(10 / 45f, band.progress, 0.01f);
@@ -268,7 +271,7 @@ public class NotchFrameTest {
 
     @Test
     public void receiptReplacesBandWithRingAndUndo() throws Exception {
-        NotchScene scene = new NotchScene(day(), at("2026-10-18T15:40"), Collections.emptyMap(), KOLKATA, false);
+        NotchOffer.Scene scene = scene(day(), "2026-10-18T15:40");
         NotchReceipt glass = NotchReceipt.glass(3, 8, 1000);
         NotchBand saving = NotchBand.of(new NotchFrame(Mode.RECEIPT, scene, null, null, null, glass), 0);
         assertEquals("the ring steps from 3 of 8", 3 / 8f, saving.from, 0.001f);

@@ -1,6 +1,7 @@
 package com.rpm.prototype;
 
-import com.rpm.prototype.NotchScene.Look;
+import com.rpm.prototype.NotchOffer.Hero;
+import com.rpm.prototype.NotchOffer.Look;
 
 /**
  * What the band beside the camera shows for one frame: the leading ring (or an alert's plain disc) and the trailing
@@ -43,10 +44,11 @@ final class NotchBand {
     }
 
     static NotchBand of(NotchFrame f, long now) {
-        NotchScene s = f.scene;
         switch (f.mode) {
-            case OPEN:
-                return ring(s.heroLook, s.progress, heroValue(s), NotchInk.accent(s.heroLook), NotchGeometry.BAND_VALUE_SP, false);
+            case OPEN: {
+                Hero hero = f.scene.hero().value();
+                return ring(hero.look(), hero.ringPermille() / 1000f, hero.value(), hero.look().accent(), NotchGeometry.BAND_VALUE_SP, false);
+            }
             case REMINDER:
                 return new NotchBand(Disc.PLAIN, R.drawable.ic_notification, NotchInk.WHITE_87, NotchInk.WHITE_87, 0f, Float.NaN, 0,
                         NotchDay.dropAmPm(f.alert.at), NotchInk.WHITE, NotchGeometry.ALERT_TIME_SP, false, false);
@@ -54,8 +56,8 @@ final class NotchBand {
                 return new NotchBand(Disc.ALARM, R.drawable.ic_clock, NotchInk.ALARM, NotchInk.ALARM, 0f, Float.NaN, 0,
                         NotchDay.dropAmPm(f.alert.at), NotchInk.WHITE, NotchGeometry.ALERT_TIME_SP, false, true);
             case MANAGE: {
-                boolean alarm = "alarm".equals(f.managed.alert);
-                String at = Math.abs(f.managed.slot.start - now) <= 12 * 60 * NotchDay.MIN ? NotchDay.dropAmPm(f.managed.at) : f.managed.at;
+                boolean alarm = "alarm".equals(f.managed.alert());
+                String at = Math.abs(f.managed.start() - now) <= 12 * 60 * NotchDay.MIN ? NotchDay.dropAmPm(f.managed.at()) : f.managed.at();
                 return new NotchBand(alarm ? Disc.ALARM : Disc.PLAIN, alarm ? R.drawable.ic_clock : R.drawable.ic_notification,
                         alarm ? NotchInk.ALARM : NotchInk.WHITE_87, alarm ? NotchInk.ALARM : NotchInk.WHITE_87, 0f, Float.NaN, 0,
                         at, NotchInk.WHITE, NotchGeometry.ALERT_TIME_SP, false, false);
@@ -80,26 +82,9 @@ final class NotchBand {
     }
 
     private static NotchBand ring(Look look, float progress, String value, int valueColor, float sp, boolean chip) {
-        boolean plain = look == Look.TASK || look == Look.EVENT;
-        return new NotchBand(Disc.RING, icon(look), plain ? NotchInk.WHITE_87 : NotchInk.accent(look), NotchInk.accent(look),
+        boolean plain = Look.TASK.equals(look) || Look.EVENT.equals(look);
+        return new NotchBand(Disc.RING, look.icon(), plain ? NotchInk.WHITE_87 : look.accent(), look.accent(),
                 progress, Float.NaN, 0, value, valueColor, sp, chip, false);
-    }
-
-    /** The task island's trailing value: "45m" left, or the start "4:30". */
-    static String heroValue(NotchScene s) {
-        return s.hero == null ? "" : s.pillValue;
-    }
-
-    static int icon(Look look) {
-        switch (look) {
-            case EVENT: return R.drawable.notch_ic_event;
-            case WATER: return R.drawable.notch_ic_water;
-            case HABIT: return R.drawable.notch_ic_routine;
-            case MEAL: return R.drawable.notch_ic_meal;
-            case REMINDER: return R.drawable.ic_notification;
-            case ALARM: return R.drawable.ic_clock;
-            default: return R.drawable.notch_ic_task;
-        }
     }
 
     static int markColor(String mark) {

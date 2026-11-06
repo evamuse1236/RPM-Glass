@@ -127,11 +127,11 @@ public class NotchDropsTest {
                 .put(new JSONObject().put("slot", "dinner").put("at", java.time.Instant.ofEpochMilli(at("2026-10-17T20:10")).toString()));
         JSONObject body = new JSONObject().put("mealPlan", new JSONObject().put("slots", slots)).put("meals", meals)
                 .put("water", new JSONObject().put("settings", new JSONObject().put("reminders", false)));
-        NotchScene s = new NotchScene(NotchData.parse(new JSONObject().put("planner", new JSONObject().put("body", body)), null),
-                at("2026-10-18T20:30"), Collections.emptyMap(), KOLKATA, false);
-        assertEquals(Arrays.asList("breakfast", "lunch", "dinner"), s.meals.slots);
-        assertEquals("yesterday's dinner and a skipped lunch do not fill the meter", Collections.singletonList(0), s.meals.logged);
-        assertEquals(NotchHabits.Habit.MEAL, s.topHabit);
+        NotchOffer.Scene s = NotchModules.scene(NotchOffer.Inputs.of(NotchData.parse(new JSONObject().put("planner", new JSONObject().put("body", body)), null),
+                at("2026-10-18T20:30"), KOLKATA, false), Collections.emptyMap());
+        assertEquals("yesterday's dinner and a skipped lunch do not fill the meter",
+                new NotchOffer.Meter.Meals(Arrays.asList("breakfast", "lunch", "dinner"), Collections.singletonList(0)), s.nudge().value().meter());
+        assertEquals(MealsModule.ID, s.nudge().module());
     }
 
     @Test

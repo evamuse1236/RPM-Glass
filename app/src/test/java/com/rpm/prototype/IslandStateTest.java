@@ -21,7 +21,7 @@ public class IslandStateTest {
 
     private static NotchFrame.Managed controls() {
         NotchDay.Task task = new NotchDay.Task(7, "Call Prof. Rao", "", Instant.parse("2026-10-18T11:00:00Z"), 30, "", Collections.emptySet(), false, "reminder");
-        return new NotchFrame.Managed(new NotchDay.Slot(task, task.planned.toEpochMilli()), "4:30 PM");
+        return NotchFrame.Managed.of(new NotchDay.Slot(task, task.planned.toEpochMilli()), "4:30 PM");
     }
 
     @Test

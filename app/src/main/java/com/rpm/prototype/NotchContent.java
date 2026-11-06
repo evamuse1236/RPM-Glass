@@ -5,33 +5,25 @@ import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 
-import com.rpm.prototype.NotchScene.Control;
-import com.rpm.prototype.NotchScene.Look;
+import com.rpm.prototype.NotchOffer.Act;
+import com.rpm.prototype.NotchOffer.Circle;
+import com.rpm.prototype.NotchOffer.Control;
+import com.rpm.prototype.NotchOffer.Hero;
+import com.rpm.prototype.NotchOffer.Look;
+import com.rpm.prototype.NotchOffer.Row;
+import com.rpm.prototype.NotchOffer.Scene;
+import com.rpm.prototype.NotchOffer.Trail;
 
-import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * The task island's face (playground/notch-view.mjs is its copy). The band's ring and value are drawn by IslandBand;
  * the face holds the title, the line in the accent, one primary control and up to three 44dp rows.
  */
 final class NotchContent {
+    /** What the alert islands, the alert controls and the receipt do: alerts are a mode, not a module. */
     interface Actions {
-        /** Ticks the hero task in place, with Undo. */
-        void done();
-
-        /** Logs one glass in place, with Undo. */
-        void drink();
-
-        void habitGlass();
-
-        void habitLater();
-
-        /** Holds the due routine's nudge here for the snooze time; water stays due. */
-        void snoozeRoutine();
-
-        void logMeal();
-
         void openAlert();
 
         void snoozeAlert();
@@ -40,12 +32,6 @@ final class NotchContent {
 
         /** A firing reminder's or a ringing alarm's Done: silences it and ticks its task in place, with Undo. */
         void doneAlert();
-
-        /** Opens the alert controls for a task occurrence whose alert is still to come. */
-        void manage(NotchDay.Slot slot);
-
-        /** Ticks an occurrence an alert row shows, in place, with Undo. */
-        void doneSlot(NotchDay.Slot slot);
 
         /** In the alert controls: "off", "reminder" or "alarm", in place, with Undo. */
         void setAlert(String type);
@@ -56,9 +42,6 @@ final class NotchContent {
 
         /** Takes back the change the receipt shows. */
         void undo();
-
-        /** Opens the hero's task (or the day, for a calendar event) in the planner. */
-        void openHero();
     }
 
     final NotchParts parts;
@@ -70,21 +53,23 @@ final class NotchContent {
     }
 
     /** The task island: title, line, the hero's one control, then {@code maxRows} rows. */
-    View panel(NotchScene scene, Actions actions, int maxRows) {
+    View panel(Scene scene, Consumer<Act> act, int maxRows) {
         LinearLayout col = new LinearLayout(context);
         FrameLayout face = parts.face(col);
-        Look look = scene.heroLook;
-        int accent = NotchInk.accent(look);
-        parts.bandSpeaks(face, scene.spoken, 0);
-        col.addView(parts.words(scene.heroTitle, scene.heroSubtitle, accent, "Open " + scene.heroTitle + " in the plan", actions::openHero));
+        Hero hero = scene.hero().value();
+        int accent = hero.look().accent();
+        parts.bandSpeaks(face, hero.spoken(), 0);
+        col.addView(parts.words(hero.title(), hero.line(), accent, "Open " + hero.title() + " in the plan", () -> act.accept(hero.open())));
 
-        List<View> pills = new ArrayList<>();
-        if (scene.controls().contains(Control.DONE)) pills.add(parts.pill(R.drawable.ic_check, "Done", "Done: " + scene.heroTitle, accent, true, actions::done));
-        List<View> rows = rows(scene, actions, maxRows);
-        if (!pills.isEmpty()) col.addView(parts.controls(pills.toArray(new View[0])), parts.controlsAt(rows.isEmpty()));
-        if (!rows.isEmpty()) {
-            LinearLayout list = parts.rows(!pills.isEmpty());
-            for (View r : rows) list.addView(r);
+        Control primary = hero.primary();
+        List<Row> visible = scene.visible(maxRows);
+        if (primary != null) {
+            View pill = parts.pill(primary.icon(), primary.label(), primary.spoken(), accent, true, () -> act.accept(primary.act()));
+            col.addView(parts.controls(pill), parts.controlsAt(visible.isEmpty()));
+        }
+        if (!visible.isEmpty()) {
+            LinearLayout list = parts.rows(primary != null);
+            for (Row r : visible) list.addView(row(r, act));
             col.addView(list);
         }
         int more = scene.more(maxRows);
@@ -92,52 +77,28 @@ final class NotchContent {
         return face;
     }
 
-    private List<View> rows(NotchScene scene, Actions actions, int maxRows) {
-        List<View> out = new ArrayList<>();
-        for (NotchScene.Row row : scene.visibleRows(maxRows)) out.add(row(row, scene, actions));
-        return out;
-    }
-
-    private View row(NotchScene.Row r, NotchScene scene, Actions actions) {
-        int accent = r.look == Look.TASK || r.look == Look.EVENT ? NotchInk.WHITE_60 : NotchInk.accent(r.look);
+    private View row(Row r, Consumer<Act> act) {
+        int tint = Look.TASK.equals(r.look()) || Look.EVENT.equals(r.look()) ? NotchInk.WHITE_60 : r.look().accent();
+        LinearLayout row = parts.row(r.look().icon(), tint, r.title(), r.spoken(), run(r.tap(), act));
         int gap = parts.dp(12);
-        if (r.heros) {
-            Runnable manage = () -> actions.manage(r.slot);
-            LinearLayout row = parts.row(NotchBand.icon(r.look), accent, r.title, NotchParts.alertSpoken(r.alert, scene.heroTitle, r.value), manage);
-            parts.trailCircle(row, parts.rowCircle(R.drawable.ic_chevron, NotchInk.WHITE_87, "Change the alert for " + scene.heroTitle, manage));
-            return row;
+        for (Trail t : r.trail()) {
+            View part = trail(t);
+            if (part != null) NotchParts.trail(row, part, gap);
         }
-        if (r.look == Look.WATER && scene.water != null) {
-            LinearLayout row = parts.row(NotchBand.icon(r.look), accent, r.title, r.title + ", " + r.value + ". Log a glass of water", actions::drink);
-            if (!parts.largeText()) NotchParts.trail(row, new NotchParts.Dots(context, scene.water.count, scene.water.goal, parts.dp(7), parts.dp(4)), gap);
-            NotchParts.trail(row, value(scene.waterValue(), NotchInk.WATER), gap);
-            parts.trailCircle(row, parts.rowCircle(R.drawable.notch_ic_plus, NotchInk.WATER, "Log a glass of water", actions::drink));
-            return row;
-        }
-        if (!r.alert.isEmpty()) {
-            LinearLayout row = parts.row(NotchBand.icon(r.look), accent, r.title, NotchParts.alertSpoken(r.alert, r.title, r.value), () -> actions.manage(r.slot));
-            NotchParts.trail(row, parts.alertChip(r.alert, r.value), gap);
-            parts.trailCircle(row, parts.rowCircle(R.drawable.ic_check, NotchInk.WHITE_87, "Done: " + r.title, () -> actions.doneSlot(r.slot)));
-            return row;
-        }
-        if (r.look == Look.MEAL) {
-            LinearLayout row = parts.row(NotchBand.icon(r.look), accent, r.title, r.title + ", not logged. Log it in the planner", actions::logMeal);
-            parts.trailCircle(row, parts.rowCircle(R.drawable.notch_ic_plus, NotchInk.MEAL, "Log " + r.title + " in the planner", actions::logMeal));
-            return row;
-        }
-        boolean habit = r.look == Look.HABIT && scene.habit != null;
-        LinearLayout row = parts.row(NotchBand.icon(r.look), accent, r.title, r.title + ", " + r.value, null);
-        NotchParts.trail(row, value(habit ? NotchScene.habitValue(scene.habit) : r.value, habit ? NotchInk.HABIT : NotchInk.WHITE_60), gap);
-        if (habit) {
-            parts.trailCircle(row, parts.rowCircle(R.drawable.notch_ic_snooze, NotchInk.HABIT, "Snooze " + r.title + " for " + scene.snoozeMinutes + " minutes",
-                    actions::snoozeRoutine));
-        } else if (r.slot != null && !r.slot.task.fixed) {
-            parts.trailCircle(row, parts.rowCircle(R.drawable.ic_check, NotchInk.WHITE_87, "Done: " + r.title, () -> actions.doneSlot(r.slot)));
-        }
+        Circle c = r.circle();
+        if (c != null) parts.trailCircle(row, parts.rowCircle(c.icon(), c.tint(), c.spoken(), run(c.act(), act)));
         return row;
     }
 
-    private View value(String s, int color) {
-        return parts.text(s, 14, color, 500);
+    /** One trailing part; null when it does not fit (water's dots at a large text size). */
+    private View trail(Trail t) {
+        if (t instanceof Trail.Value v) return parts.text(v.text(), 14, v.color(), 500);
+        if (t instanceof Trail.Dots d) return parts.largeText() ? null : new NotchParts.Dots(context, d.count(), d.goal(), parts.dp(7), parts.dp(4));
+        if (t instanceof Trail.AlertChip a) return parts.alertChip(a.alert(), a.at());
+        throw new IllegalArgumentException("No view for " + t);
+    }
+
+    private static Runnable run(Act a, Consumer<Act> act) {
+        return a == null ? null : () -> act.accept(a);
     }
 }

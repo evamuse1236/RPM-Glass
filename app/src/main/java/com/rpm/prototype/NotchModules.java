@@ -58,6 +58,21 @@ final class NotchModules {
         return Map.copyOf(out);
     }
 
+    /** Writes each module's local state back as the old notch's snooze map, the inverse of {@link #fromSnoozes}. */
+    static Map<String, Long> toSnoozes(Map<String, LocalState> local) {
+        Map<String, Long> out = new HashMap<>();
+        for (Map.Entry<String, LocalState> m : local.entrySet()) {
+            for (Map.Entry<String, String> e : m.getValue().values().entrySet()) {
+                String key = e.getKey();
+                long value = Long.parseLong(e.getValue());
+                if (m.getKey().equals(WaterModule.ID) && key.equals(WaterModule.UNTIL)) out.put("water", value);
+                else if (m.getKey().equals(MealsModule.ID) && key.startsWith(MealsModule.UNTIL)) out.put("meal:" + key.substring(MealsModule.UNTIL.length()), value);
+                else if (m.getKey().equals(RoutinesModule.ID) && key.startsWith(RoutinesModule.UNTIL)) out.put("routine:" + key.substring(RoutinesModule.UNTIL.length()), value);
+            }
+        }
+        return Map.copyOf(out);
+    }
+
     private static void put(Map<String, LocalState> out, String module, String key, String value) {
         out.put(module, out.getOrDefault(module, LocalState.EMPTY).with(key, value));
     }

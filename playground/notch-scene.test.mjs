@@ -282,19 +282,26 @@ test('every control shrinks to the same scale while pressed, on the phone and in
 });
 
 test('the open island\'s title and line open the task, as the alert island\'s words do', () => {
-  assert.match(javaSource('NotchContent'), /parts\.words\(scene\.heroTitle, scene\.heroSubtitle, accent, "Open " \+ scene\.heroTitle \+ " in the plan", actions::openHero\)/);
-  assert.match(javaSource('NotchController'), /public void openHero\(\) \{\s+NotchController\.this\.openHero\(\);/);
+  assert.match(javaSource('NotchContent'), /parts\.words\(hero\.title\(\), hero\.line\(\), accent, "Open " \+ hero\.title\(\) \+ " in the plan", \(\) -> act\.accept\(hero\.open\(\)\)\)/);
+  assert.match(javaSource('NotchSlotOffers'), /new Act\.Open\(PlannerTarget\.task\(task\.id\)\)/, 'the hero opens its own task');
   assert.match(readFileSync(new URL('./notch-view.mjs', import.meta.url), 'utf8'), /button\('notch-words', `Open \$\{scene\.heroTitle\} in the plan`, actions\.openHero\)/);
 });
 
 test('every row ends in one quiet 40dp circle, 16dp from the island\'s edge; water keeps its dots only at normal text', () => {
   const content = javaSource('NotchContent');
-  const row = content.slice(content.indexOf('private View row('), content.indexOf('private View value('));
-  const branches = row.split('return row;').slice(0, -1);
-  assert.equal(branches.length, 5, 'hero alert, water, alert task, meal, task or routine');
-  for (const b of branches) assert.equal(b.split('parts.trailCircle(').length - 1, b.includes('if (habit)') ? 2 : 1, 'one circle per row');
+  const row = content.slice(content.indexOf('private View row('), content.indexOf('private static Runnable run('));
+  assert.equal(row.split('parts.trailCircle(').length - 1, 1, 'one circle per row, drawn last');
+  assert.ok(row.indexOf('parts.trailCircle(') > row.lastIndexOf('NotchParts.trail(row'), 'the circle ends the row');
+  const circles = {
+    NotchSlotOffers: ['new Circle(R.drawable.ic_chevron, NotchInk.WHITE_87, "Change the alert for "', 'new Circle(R.drawable.ic_check, NotchInk.WHITE_87, "Done: "'],
+    WaterModule: ['new Circle(R.drawable.notch_ic_plus, NotchInk.WATER, "Log a glass of water"'],
+    MealsModule: ['new Circle(R.drawable.notch_ic_plus, NotchInk.MEAL, '],
+    RoutinesModule: ['new Circle(R.drawable.notch_ic_snooze, NotchInk.HABIT, '],
+  };
+  for (const [file, made] of Object.entries(circles)) for (const c of made) assert.ok(javaSource(file).includes(c), `${file}: ${c}`);
+  assert.equal(Object.values(circles).flat().length, 5, 'hero alert, water, alert task or task, meal, routine');
   assert.ok(!row.includes('value("Log"') && !row.includes('notch_ic_plus, NotchInk.WATER), plusAt'), 'no bare text or glyph controls');
-  assert.ok(row.includes('if (!parts.largeText()) NotchParts.trail(row, new NotchParts.Dots('));
+  assert.ok(row.includes('parts.largeText() ? null : new NotchParts.Dots('), 'water keeps its dots only at normal text');
   const parts = javaSource('NotchParts');
   assert.ok(parts.includes('b.setBackground(states(outlined(Color.TRANSPARENT, r), outlined(NotchInk.PRESS, r)));'));
   assert.ok(javaSource('NotchInk').includes('static final int OUTLINE = 0x1FFFFFFF;'));

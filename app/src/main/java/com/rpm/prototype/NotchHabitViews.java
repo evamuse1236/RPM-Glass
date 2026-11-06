@@ -15,6 +15,15 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import com.rpm.prototype.NotchOffer.Act;
+import com.rpm.prototype.NotchOffer.Art;
+import com.rpm.prototype.NotchOffer.Control;
+import com.rpm.prototype.NotchOffer.Nudge;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
 final class NotchHabitViews {
     private final NotchParts parts;
     private final NotchChangeViews changes;
@@ -24,21 +33,50 @@ final class NotchHabitViews {
         this.changes = changes;
     }
 
-    View habit(NotchScene s, int pillHeight, NotchContent.Actions actions) {
+    /** The habit island: any module's nudge, drawn from its meter, line and controls. */
+    View habit(Nudge n, int pillHeight, Consumer<Act> act) {
         LinearLayout col = new LinearLayout(parts.context);
         FrameLayout face = face(col, pillHeight);
-        boolean water = s.topHabit == NotchHabits.Habit.WATER;
-        Meter meter = water ? Meter.water(parts.context, s.water.goal, s.water.count, s.water.count, 0L) : Meter.meal(parts.context, s.meals);
-        meter.setContentDescription(water ? "Water, " + s.water.count + " of " + s.water.goal + " glasses" : s.habitLine());
+        int accent = accent(n.meter());
+        Meter meter = Meter.of(parts.context, n.meter());
+        meter.setContentDescription(n.meter() instanceof NotchOffer.Meter.Water w ? "Water, " + w.count() + " of " + w.goal() + " glasses" : n.line());
         col.addView(meter, meterAt());
-        col.addView(centred(parts.wrapping(s.habitLine(), 15, Color.WHITE, 600, 2)), below(12));
-        View primary = water
-                ? parts.pill(R.drawable.notch_ic_water, "Glass", "Log a glass of water", NotchInk.WATER, true, actions::habitGlass)
-                : parts.pill(R.drawable.notch_ic_meal, "Log meal", "Log " + s.mealTitle + " in the planner", NotchInk.MEAL, true, actions::logMeal);
-        View later = parts.pill(R.drawable.notch_ic_snooze, "Later", (water ? "Snooze water" : "Snooze " + s.mealTitle) + " for " + s.snoozeMinutes + " minutes",
-                water ? NotchInk.WATER : NotchInk.MEAL, false, actions::habitLater);
-        col.addView(parts.controls(primary, later), parts.controlsAt(true));
+        col.addView(centred(parts.wrapping(n.line(), 15, Color.WHITE, 600, 2)), below(12));
+        List<View> controls = new ArrayList<>();
+        if (n.primary() != null) controls.add(control(n.primary(), accent, true, act));
+        if (n.later() != null) controls.add(control(n.later(), accent, false, act));
+        col.addView(parts.controls(controls.toArray(new View[0])), parts.controlsAt(true));
         return face;
+    }
+
+    private View control(Control c, int accent, boolean primary, Consumer<Act> act) {
+        return parts.pill(c.icon(), c.label(), c.spoken(), accent, primary, () -> act.accept(c.act()));
+    }
+
+    /** A meter's colour: water blue, meal amber, or the ring's own accent. */
+    static int accent(NotchOffer.Meter m) {
+        if (m instanceof NotchOffer.Meter.Water) return NotchInk.WATER;
+        if (m instanceof NotchOffer.Meter.Meals) return NotchInk.MEAL;
+        if (m instanceof NotchOffer.Meter.Ring r) return r.accent();
+        throw new IllegalArgumentException("No accent for " + m);
+    }
+
+    /** Draws any meter; water's glass moves from {@code from} to its count by {@code tip}. */
+    static void draw(DropArt art, Canvas c, float cx, float cy, float size, NotchOffer.Meter m, int from, GlassTip tip) {
+        if (m instanceof NotchOffer.Meter.Water w) {
+            art.water(c, cx, cy, size, w.goal(), from, w.count(), tip);
+        } else if (m instanceof NotchOffer.Meter.Meals meals) {
+            art.meal(c, cx, cy, size, meals.slots().size(), meals.logged());
+        } else if (m instanceof NotchOffer.Meter.Ring r) {
+            art.countdown(c, cx, cy, size, r.permille() / 1000f, NotchInk.TRACK, r.accent());
+        } else {
+            throw new IllegalArgumentException("No art for " + m);
+        }
+    }
+
+    /** The meter's count at rest: water's glasses, else 0. */
+    static int count(NotchOffer.Meter m) {
+        return m instanceof NotchOffer.Meter.Water w ? w.count() : 0;
     }
 
     View receipt(NotchReceipt r, int pillHeight, NotchContent.Actions actions) {
@@ -87,41 +125,31 @@ final class NotchHabitViews {
 
     static final class Meter extends View {
         private final DropArt art = new DropArt(Tones.DARK);
-        private final boolean water;
-        private final int goal;
+        private final NotchOffer.Meter meter;
         private final int from;
-        private final int to;
         private final long startedAt;
-        private final NotchHabits.MealMeter meals;
 
-        private Meter(Context c, boolean water, int goal, int from, int to, long startedAt, NotchHabits.MealMeter meals) {
+        private Meter(Context c, NotchOffer.Meter meter, int from, long startedAt) {
             super(c);
-            this.water = water;
-            this.goal = goal;
+            this.meter = meter;
             this.from = from;
-            this.to = to;
             this.startedAt = startedAt;
-            this.meals = meals;
+        }
+
+        static Meter of(Context c, NotchOffer.Meter meter) {
+            return new Meter(c, meter, count(meter), 0L);
         }
 
         static Meter water(Context c, int goal, int from, int to, long startedAt) {
-            return new Meter(c, true, goal, from, to, startedAt, null);
-        }
-
-        static Meter meal(Context c, NotchHabits.MealMeter meals) {
-            return new Meter(c, false, 0, 0, 0, 0L, meals);
+            return new Meter(c, new NotchOffer.Meter.Water(goal, to), from, startedAt);
         }
 
         @Override
         protected void onDraw(Canvas canvas) {
             float size = Math.min(getWidth(), getHeight());
-            if (!water) {
-                art.meal(canvas, getWidth() / 2f, getHeight() / 2f, size, meals.slots.size(), meals.logged);
-                return;
-            }
-            boolean moving = startedAt > 0 && from != to && ValueAnimator.areAnimatorsEnabled();
+            boolean moving = startedAt > 0 && from != count(meter) && ValueAnimator.areAnimatorsEnabled();
             long elapsed = moving ? Math.round((SystemClock.uptimeMillis() - startedAt) / Math.max(0.01f, ValueAnimator.getDurationScale())) : GlassTip.MS;
-            art.water(canvas, getWidth() / 2f, getHeight() / 2f, size, goal, from, to, GlassTip.at(elapsed));
+            NotchHabitViews.draw(art, canvas, getWidth() / 2f, getHeight() / 2f, size, meter, from, GlassTip.at(elapsed));
             if (elapsed < GlassTip.MS) postInvalidateOnAnimation();
         }
     }
@@ -157,13 +185,11 @@ final class NotchHabitViews {
                 art.capsule(canvas, task, frame.dropTone(Tones.DARK), icon, Tones.DARK.onTone, task.height() * 14f / 22f);
             }
             if (habit == null) return;
-            NotchScene s = frame.scene;
+            Art.Gauge gauge = frame.scene.habitDrop() instanceof Art.Gauge g ? g : null;
             if (frame.note != null) {
                 note(canvas);
-            } else if (s.topHabit == NotchHabits.Habit.WATER) {
-                art.water(canvas, habit.centerX(), habit.centerY(), habit.height(), s.water.goal, s.water.count, s.water.count, GlassTip.still());
-            } else if (s.topHabit == NotchHabits.Habit.MEAL) {
-                art.meal(canvas, habit.centerX(), habit.centerY(), habit.height(), s.meals.slots.size(), s.meals.logged);
+            } else if (gauge != null) {
+                NotchHabitViews.draw(art, canvas, habit.centerX(), habit.centerY(), habit.height(), gauge.meter(), count(gauge.meter()), GlassTip.still());
             }
         }
 

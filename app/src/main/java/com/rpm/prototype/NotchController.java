@@ -18,6 +18,13 @@ import android.util.Log;
 import android.view.WindowManager;
 
 import com.rpm.prototype.NotchFrame.Mode;
+import com.rpm.prototype.NotchOffer.Act;
+import com.rpm.prototype.NotchOffer.Hero;
+import com.rpm.prototype.NotchOffer.LocalState;
+import com.rpm.prototype.NotchOffer.Look;
+import com.rpm.prototype.NotchOffer.Owned;
+import com.rpm.prototype.NotchOffer.PlannerRequest;
+import com.rpm.prototype.NotchOffer.ReceiptSpec;
 
 import java.io.File;
 import java.time.ZoneId;
@@ -59,7 +66,8 @@ final class NotchController implements NotchPill.Gestures {
     private NotchPill pill;
     private StoreObserver observer;
     private NotchData data = NotchData.EMPTY;
-    private NotchScene scene;
+    private NotchOffer.Scene scene;
+    private NotchOffer.Inputs inputs;
     private long readAt;
     private boolean locked;
     private boolean screenOn = true;
@@ -185,7 +193,7 @@ final class NotchController implements NotchPill.Gestures {
 
     void openHabit() {
         runner.warm();
-        NotchActions.log(service, "notch.habit", "opened", NotchActions.payload("habit", scene == null || scene.topHabit == null ? "" : scene.topHabit.name()));
+        NotchActions.log(service, "notch.habit", "opened", NotchActions.payload("habit", scene == null || scene.nudge() == null ? "" : scene.nudge().module()));
         state.openHabit();
         render();
     }
@@ -198,8 +206,9 @@ final class NotchController implements NotchPill.Gestures {
             pill.hide();
             return;
         }
-        scene = new NotchScene(data, System.currentTimeMillis(), snoozes(), ZoneId.systemDefault(), DateFormat.is24HourFormat(service));
-        if (state.expanded() && scene.hero == null || state.habit() && scene.topHabit == null) state.close();
+        inputs = NotchOffer.Inputs.of(data, System.currentTimeMillis(), ZoneId.systemDefault(), DateFormat.is24HourFormat(service));
+        scene = NotchModules.scene(inputs, NotchModules.fromSnoozes(snoozes()));
+        if (state.expanded() && scene.hero() == null || state.habit() && scene.habitDrop() == null) state.close();
         NotchAlert alert = alerting.alert();
         NotchFrame.Note note = alerting.note();
         NotchReceipt receipt = changes.receipt();
@@ -208,7 +217,7 @@ final class NotchController implements NotchPill.Gestures {
         if (!showable) state.hidden();
         Mode mode = state.mode(alert, receipt);
         NotchFrame frame = new NotchFrame(mode, scene, alert, note, state.managed(), receipt);
-        if ((mode != Mode.PILL || frame.showsPill()) && showable) pill.show(frame, actions);
+        if ((mode != Mode.PILL || frame.showsPill()) && showable) pill.show(frame, actions, this::perform);
         else pill.hide();
     }
 
@@ -269,39 +278,32 @@ final class NotchController implements NotchPill.Gestures {
             openHero();
             return;
         }
-        state.close();
-        if (scene.topHabit == NotchHabits.Habit.WATER) NotchActions.openWater(service);
-        else NotchActions.logMeal(service, scene.meal);
-        render();
+        perform(scene.nudge().value().hold());
     }
 
     private void snoozePill() {
-        if (scene == null || !scene.canSnooze()) {
+        Act later = scene == null ? null : scene.later();
+        if (later == null) {
             NotchActions.log(service, "notch.snooze", "nothing_due", null);
             return;
         }
-        int minutes = scene.snoozeMinutes;
-        if (scene.topHabit != null) snoozeHabit();
-        else actions.snoozeRoutine();
-        alerting.showSnoozed(minutes);
-    }
-
-    private void snoozeHabit() {
-        if (!NotchSnooze.later(scene, prefs(service), System.currentTimeMillis())) return;
-        NotchActions.log(service, "notch.snooze", "ok", NotchActions.payload("what", scene.topHabit.name().toLowerCase(java.util.Locale.ROOT), "minutes", scene.snoozeMinutes));
-        state.close();
-        render();
+        perform(later);
+        alerting.showSnoozed((int) (inputs.snoozeMs() / NotchDay.MIN));
     }
 
     /** Long press on the pill: the current task in the planner, or the day when the pill shows a nudge or an event. */
     private void openHero() {
-        NotchDay.Slot hero = scene == null ? null : scene.hero;
+        Owned<Hero> hero = scene == null ? null : scene.hero();
+        if (hero != null) {
+            perform(hero.value().open());
+            return;
+        }
         state.close();
-        NotchActions.openTask(service, hero == null ? 0 : hero.task.id);
+        NotchActions.openTask(service, 0);
         render();
     }
 
-    /** Local snoozes still running, by key (NotchScene.WATER_SNOOZE, NotchScene.routineSnooze). */
+    /** Local snoozes still running, by key ("water", "meal:lunch", "routine:r1"); NotchModules reads them as module state. */
     private Map<String, Long> snoozes() {
         Map<String, Long> out = new HashMap<>();
         long now = System.currentTimeMillis();
@@ -313,90 +315,35 @@ final class NotchController implements NotchPill.Gestures {
         return out;
     }
 
+    /** Runs what a module's control, row or gesture asks for. */
+    private void perform(Act a) {
+        if (a instanceof Act.Save save) {
+            changes.save(save.request(), save.receipt(), state.habit());
+        } else if (a instanceof Act.Local local) {
+            Map<String, LocalState> next = NotchModules.apply(local, inputs, NotchModules.fromSnoozes(snoozes()));
+            SharedPreferences.Editor edit = prefs(service).edit();
+            for (Map.Entry<String, Long> e : NotchModules.toSnoozes(next).entrySet()) edit.putLong(SNOOZE + e.getKey(), e.getValue());
+            edit.apply();
+            NotchActions.log(service, "notch.snooze", "ok", NotchActions.payload("what", local.module(), "minutes", inputs.snoozeMs() / NotchDay.MIN));
+            state.close();
+            render();
+        } else if (a instanceof Act.Open open) {
+            NotchOffer.PlannerTarget t = open.target();
+            state.close();
+            if ("water".equals(t.view())) NotchActions.openWater(service);
+            else if ("meal".equals(t.view())) NotchActions.logMeal(service, t.slot());
+            else NotchActions.openTask(service, t.id());
+            render();
+        } else if (a instanceof Act.ManageAlert m) {
+            state.manage(NotchFrame.Managed.of(m));
+            NotchActions.log(service, "notch.manage_alert", "shown", NotchActions.payload("taskId", m.taskId(), "alert", m.alert()));
+            render();
+        } else {
+            throw new IllegalArgumentException("The notch cannot run " + a);
+        }
+    }
+
     private final NotchContent.Actions actions = new NotchContent.Actions() {
-        @Override
-        public void done() {
-            changes.done(scene == null ? null : scene.hero);
-        }
-
-        @Override
-        public void drink() {
-            if (scene != null) changes.drink(scene.water, false);
-        }
-
-        @Override
-        public void habitGlass() {
-            if (scene != null) changes.drink(scene.water, true);
-        }
-
-        @Override
-        public void habitLater() {
-            snoozeHabit();
-        }
-
-        @Override
-        public void doneAlert() {
-            alerting.done(changes);
-        }
-
-        @Override
-        public void manage(NotchDay.Slot slot) {
-            if (slot == null || slot.task.alert.isEmpty()) return;
-            state.manage(new NotchFrame.Managed(slot, NotchDay.clock(slot.start, ZoneId.systemDefault(), DateFormat.is24HourFormat(service))));
-            NotchActions.log(service, "notch.manage_alert", "shown", NotchActions.payload("taskId", slot.task.id, "alert", slot.task.alert));
-            render();
-        }
-
-        @Override
-        public void doneSlot(NotchDay.Slot slot) {
-            changes.done(slot);
-        }
-
-        @Override
-        public void setAlert(String type) {
-            if (state.managed() != null) changes.setAlert(state.managed().slot, type);
-        }
-
-        @Override
-        public void doneManaged() {
-            if (state.managed() != null) changes.done(state.managed().slot);
-        }
-
-        @Override
-        public void openManaged() {
-            if (state.managed() == null) return;
-            long id = state.managed().slot.task.id;
-            state.close();
-            NotchActions.openTask(service, id);
-            render();
-        }
-
-        @Override
-        public void undo() {
-            changes.undo();
-        }
-
-        @Override
-        public void openHero() {
-            NotchController.this.openHero();
-        }
-
-        @Override
-        public void snoozeRoutine() {
-            if (scene.habit == null) return;
-            prefs(service).edit().putLong(SNOOZE + NotchScene.routineSnooze(scene.habit.routine.id),
-                    System.currentTimeMillis() + scene.snoozeMinutes * NotchDay.MIN).apply();
-            NotchActions.log(service, "notch.snooze", "ok", NotchActions.payload("what", "routine", "minutes", scene.snoozeMinutes));
-            render();
-        }
-
-        @Override
-        public void logMeal() {
-            state.close();
-            NotchActions.logMeal(service, scene.meal);
-            render();
-        }
-
         @Override
         public void openAlert() {
             alerting.openTask();
@@ -410,6 +357,37 @@ final class NotchController implements NotchPill.Gestures {
         @Override
         public void stopAlert() {
             alerting.stop();
+        }
+
+        @Override
+        public void doneAlert() {
+            alerting.done(changes);
+        }
+
+        @Override
+        public void setAlert(String type) {
+            NotchFrame.Managed m = state.managed();
+            if (m != null) changes.save(new PlannerRequest.SetAlert(m.taskId(), type), new ReceiptSpec(Look.TASK, null, m.title(), 1f, 1f, null), false);
+        }
+
+        @Override
+        public void doneManaged() {
+            NotchFrame.Managed m = state.managed();
+            if (m != null) changes.save(new PlannerRequest.Done(m.taskId(), m.start(), false, false), new ReceiptSpec(Look.TASK, "Done", m.title(), 0f, 1f, null), false);
+        }
+
+        @Override
+        public void openManaged() {
+            NotchFrame.Managed m = state.managed();
+            if (m == null) return;
+            state.close();
+            NotchActions.openTask(service, m.taskId());
+            render();
+        }
+
+        @Override
+        public void undo() {
+            changes.undo();
         }
     };
 

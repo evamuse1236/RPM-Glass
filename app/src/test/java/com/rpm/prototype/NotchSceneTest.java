@@ -108,7 +108,7 @@ public class NotchSceneTest {
     public void theTaskIslandsRingFillsByTimeUsedAndAWaterOnlyEveningHasNoTaskHero() throws Exception {
         NotchScene running = scene(day(true, null), "2026-10-18T15:50");
         assertEquals("a running task fills by time used", 20 / 45f, running.progress, 0.001);
-        assertEquals("25m", NotchBand.heroValue(running));
+        assertEquals("25m", running.pillValue);
         assertEquals("an upcoming task stays empty", 0f, scene(day(true, null), "2026-10-18T16:20").progress, 0f);
         NotchScene evening = scene(day(true, null), "2026-10-18T21:00");
         assertNull(evening.heroLook);

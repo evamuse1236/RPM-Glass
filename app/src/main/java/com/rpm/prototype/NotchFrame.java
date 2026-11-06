@@ -1,5 +1,12 @@
 package com.rpm.prototype;
 
+import com.rpm.prototype.NotchOffer.Act;
+import com.rpm.prototype.NotchOffer.Art;
+import com.rpm.prototype.NotchOffer.Hero;
+import com.rpm.prototype.NotchOffer.Look;
+import com.rpm.prototype.NotchOffer.Owned;
+import com.rpm.prototype.NotchOffer.Scene;
+
 /** What the island shows at one moment. Two frames with the same key draw the same pixels, so the second is skipped. */
 final class NotchFrame {
     enum Mode { PILL, OPEN, HABIT, REMINDER, ALARM, MANAGE, RECEIPT }
@@ -7,31 +14,27 @@ final class NotchFrame {
     enum Side { TASK, HABIT }
 
     /** The alert controls' task occurrence: its title, alert ("alarm" or "reminder") and time on the clock. */
-    static final class Managed {
-        final NotchDay.Slot slot;
-        final String title;
-        final String alert;
-        final String at;
+    record Managed(long taskId, long start, String title, String alert, String at) {
+        static Managed of(Act.ManageAlert act) {
+            return new Managed(act.taskId(), act.start(), act.title(), act.alert(), act.at());
+        }
 
-        Managed(NotchDay.Slot slot, String at) {
-            this.slot = slot;
-            this.title = slot.task.title;
-            this.alert = slot.task.alert;
-            this.at = at;
+        static Managed of(NotchDay.Slot slot, String at) {
+            return new Managed(slot.task.id, slot.start, slot.task.title, slot.task.alert, at);
         }
 
         /** "Reminder" or "Ringing alarm": the time is in the band. */
         String line() {
-            return NotchScene.alertName(alert);
+            return Look.alertName(alert);
         }
 
         /** "Reminder at 4:00 PM", for a screen reader. */
         String spoken() {
-            return NotchScene.alertName(alert) + " at " + at;
+            return Look.alertName(alert) + " at " + at;
         }
 
         String key() {
-            return slot.task.id + "@" + slot.start + ":" + title + ":" + alert + ":" + at;
+            return taskId + "@" + start + ":" + title + ":" + alert + ":" + at;
         }
     }
 
@@ -49,17 +52,17 @@ final class NotchFrame {
     }
 
     final Mode mode;
-    final NotchScene scene;
+    final Scene scene;
     final NotchAlert alert;
     final Note note;
     final Managed managed;
     final NotchReceipt receipt;
 
-    NotchFrame(Mode mode, NotchScene scene, NotchAlert alert, Note note) {
+    NotchFrame(Mode mode, Scene scene, NotchAlert alert, Note note) {
         this(mode, scene, alert, note, null, null);
     }
 
-    NotchFrame(Mode mode, NotchScene scene, NotchAlert alert, Note note, Managed managed, NotchReceipt receipt) {
+    NotchFrame(Mode mode, Scene scene, NotchAlert alert, Note note, Managed managed, NotchReceipt receipt) {
         this.managed = managed;
         this.receipt = receipt;
         this.mode = mode;
@@ -69,11 +72,11 @@ final class NotchFrame {
     }
 
     boolean taskDrop() {
-        return scene.hero != null;
+        return scene.taskDrop() != null;
     }
 
     boolean habitDrop() {
-        return note == null && scene.topHabit != null;
+        return note == null && scene.habitDrop() != null;
     }
 
     boolean showsPill() {
@@ -81,9 +84,10 @@ final class NotchFrame {
     }
 
     Mode opens(Side side) {
-        if (side == Side.HABIT && scene.topHabit != null) return Mode.HABIT;
+        boolean habit = scene.habitDrop() != null;
+        if (side == Side.HABIT && habit) return Mode.HABIT;
         if (taskDrop()) return Mode.OPEN;
-        return scene.topHabit != null ? Mode.HABIT : Mode.PILL;
+        return habit ? Mode.HABIT : Mode.PILL;
     }
 
     String pillValue() {
@@ -94,20 +98,20 @@ final class NotchFrame {
         return note != null && note.chip;
     }
 
+    /** The task drop's module, start, tone and icon: never its ring or time left. */
     String taskKey() {
         if (!taskDrop()) return "-";
-        NotchDay.Task t = scene.hero.task;
-        return t.id + "@" + scene.hero.start + ":" + dropTone(Tones.DARK) + ":" + dropIcon();
+        Owned<Hero> hero = scene.hero();
+        return hero.module() + "@" + hero.value().at() + ":" + dropTone(Tones.DARK) + ":" + dropIcon();
     }
 
     int dropTone(Tones tones) {
-        NotchDay.Task t = scene.hero.task;
-        return t.fixed ? tones.neutral : tones.task(t.tone);
+        if (!(scene.taskDrop() instanceof Art.Capsule c) || c.tone() == Art.NEUTRAL) return tones.neutral;
+        return tones.task(c.tone());
     }
 
     int dropIcon() {
-        NotchDay.Task t = scene.hero.task;
-        return t.fixed ? TaskSymbol.EVENT_ICON : TaskSymbol.icon(t.title);
+        return scene.taskDrop() instanceof Art.Capsule c ? c.icon() : scene.hero().value().look().icon();
     }
 
     /** Changes exactly when something on screen changes; {@code place} carries the geometry (anchor, width, text size). */
@@ -115,14 +119,14 @@ final class NotchFrame {
         String face;
         switch (mode) {
             case OPEN:
-                face = "open|" + scene.key();
+                face = "open|" + scene.hero() + "|" + scene.rows() + "|" + scene.cut();
                 break;
             case REMINDER:
             case ALARM:
                 face = "alert|" + alert.key();
                 break;
             case HABIT:
-                face = "habit|" + scene.habitKey() + "|" + scene.snoozeMinutes;
+                face = "habit|" + scene.nudge();
                 break;
             case MANAGE:
                 face = "manage|" + managed.key();
@@ -131,16 +135,14 @@ final class NotchFrame {
                 face = "receipt|" + receipt.key();
                 break;
             default:
-                face = "pill|" + taskKey() + "|" + (habitDrop() ? scene.habitKey() : "-") + "|" + pillValue() + "|" + chip();
+                face = "pill|" + taskKey() + "|" + (habitDrop() ? scene.nudge().value().meter() : "-") + "|" + pillValue() + "|" + chip();
         }
         return face + "|" + place;
     }
 
     String spoken(Side side) {
-        if (side == Side.TASK) return taskDrop() ? scene.spoken + ". Opens the island." : "";
+        if (side == Side.TASK) return taskDrop() ? scene.hero().value().spoken() + ". Opens the island." : "";
         if (note != null) return note.spoken;
-        if (scene.topHabit == NotchHabits.Habit.WATER) return "Water due, " + scene.water.count + " of " + scene.water.goal + " glasses. Opens water.";
-        if (scene.topHabit == NotchHabits.Habit.MEAL) return scene.habitLine() + ". Opens the meal.";
-        return "";
+        return scene.habitDrop() == null ? "" : scene.nudge().value().spoken();
     }
 }

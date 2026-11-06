@@ -1,5 +1,7 @@
 package com.rpm.prototype;
 
+import com.rpm.prototype.NotchOffer.Look;
+
 import android.animation.ObjectAnimator;
 import android.animation.PropertyValuesHolder;
 import android.animation.StateListAnimator;
@@ -377,22 +379,17 @@ final class NotchParts {
 
     /** The alert's bell or clock and its time on a dim pill. */
     View alertChip(String alert, String at) {
-        NotchScene.Look look = NotchScene.alertLook(alert);
+        Look look = Look.alert(alert);
         LinearLayout pill = new LinearLayout(context);
         pill.setGravity(Gravity.CENTER_VERTICAL);
         pill.setPadding(dp(8), dp(4), dp(10), dp(4));
         pill.setBackground(round(NotchInk.TRACK, dp(14)));
-        pill.addView(glyph(NotchBand.icon(look), NotchInk.accent(look)), new LinearLayout.LayoutParams(icon(16), icon(16)));
+        pill.addView(glyph(look.icon(), look.accent()), new LinearLayout.LayoutParams(icon(16), icon(16)));
         TextView time = text(at, 13, NotchInk.WHITE_87, 500);
         time.setPadding(dp(4), 0, 0, 0);
         pill.addView(time);
         pill.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         return pill;
-    }
-
-    /** "Reminder at 4:00 PM for Group call. Opens its controls." A reminder never says alarm. */
-    static String alertSpoken(String alert, String title, String at) {
-        return NotchScene.alertName(alert) + " at " + at + " for " + title + ". Opens its controls.";
     }
 
     /** Water's goal as 7dp dots, 4dp apart: filled for each glass drunk. */

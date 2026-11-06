@@ -18,6 +18,9 @@ import android.view.WindowInsets;
 import android.view.WindowManager;
 
 import com.rpm.prototype.NotchFrame.Mode;
+import com.rpm.prototype.NotchOffer.Act;
+
+import java.util.function.Consumer;
 
 /**
  * The overlay windows. The island draws in one pinned to the top-left corner at full width, so a morph only changes its
@@ -82,7 +85,7 @@ final class NotchPill implements IslandView.Listener {
         placement = "not shown";
     }
 
-    void show(NotchFrame f, NotchContent.Actions actions) {
+    void show(NotchFrame f, NotchContent.Actions actions, Consumer<Act> act) {
         NotchAnchor anchor = anchor();
         int displayWidth = displayWidth();
         float density = context.getResources().getDisplayMetrics().density;
@@ -131,7 +134,7 @@ final class NotchPill implements IslandView.Listener {
             face = null;
             for (NotchGeometry.Fit fit : NotchGeometry.fits(f.mode == Mode.OPEN)) {
                 content.parts.shortTitles(fit.shortTitle);
-                face = face(f, actions, fit.rows, h);
+                face = face(f, actions, act, fit.rows, h);
                 measure(face, w);
                 if (face.getMeasuredHeight() <= cap) break;
             }
@@ -177,9 +180,9 @@ final class NotchPill implements IslandView.Listener {
         if (pads[1] != null) pads[1].setContentDescription(f.spoken(pads[1].side));
     }
 
-    private View face(NotchFrame f, NotchContent.Actions actions, int rows, int pillHeight) {
-        if (f.mode == Mode.OPEN) return content.panel(f.scene, actions, rows);
-        if (f.mode == Mode.HABIT) return habits.habit(f.scene, pillHeight, actions);
+    private View face(NotchFrame f, NotchContent.Actions actions, Consumer<Act> act, int rows, int pillHeight) {
+        if (f.mode == Mode.OPEN) return content.panel(f.scene, act, rows);
+        if (f.mode == Mode.HABIT) return habits.habit(f.scene.nudge().value(), pillHeight, act);
         if (f.mode == Mode.MANAGE) return changes.manage(f.managed, actions);
         if (f.mode == Mode.RECEIPT && f.receipt.meter) return habits.receipt(f.receipt, pillHeight, actions);
         if (f.mode == Mode.RECEIPT) return changes.receipt(f.receipt, actions);
@@ -206,11 +209,11 @@ final class NotchPill implements IslandView.Listener {
     }
 
     private static String describe(NotchFrame f) {
-        if (f.mode == Mode.PILL) return "drops task=" + (f.taskDrop() ? f.scene.hero.task.id : "-") + " habit=" + (f.habitDrop() ? f.scene.topHabit : "-")
+        if (f.mode == Mode.PILL) return "drops task=" + (f.taskDrop() ? f.scene.hero().module() + "@" + f.scene.hero().value().at() : "-") + " habit=" + (f.habitDrop() ? f.scene.nudge().module() : "-")
                 + (f.note != null ? " note=" + f.pillValue() : "");
         if (f.mode == Mode.OPEN) return "expanded";
-        if (f.mode == Mode.HABIT) return "habit " + f.scene.topHabit + " " + f.scene.habitLine();
-        if (f.mode == Mode.MANAGE) return "manage " + f.managed.alert + " " + f.managed.title;
+        if (f.mode == Mode.HABIT) return "habit " + f.scene.nudge().module() + " " + f.scene.nudge().value().line();
+        if (f.mode == Mode.MANAGE) return "manage " + f.managed.alert() + " " + f.managed.title();
         if (f.mode == Mode.RECEIPT) return "receipt " + f.receipt.state + " " + f.receipt.title + " · " + f.receipt.detail + (f.receipt.canUndo() ? " · Undo" : "");
         return f.mode.name().toLowerCase(java.util.Locale.ROOT) + " " + f.alert.title;
     }

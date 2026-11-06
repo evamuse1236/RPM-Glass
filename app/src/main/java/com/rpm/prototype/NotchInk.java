@@ -1,7 +1,5 @@
 package com.rpm.prototype;
 
-import com.rpm.prototype.NotchScene.Look;
-
 /** The notch's colours on black (docs/notch-redesign-plan.md, Tokens). The task blue is lighter than the planner's, for 3:1 on black. */
 final class NotchInk {
     static final int WHITE = 0xFFFFFFFF;
@@ -40,18 +38,6 @@ final class NotchInk {
     static final float ALARM_DISC_SHARE = 0.24f;
 
     private NotchInk() {
-    }
-
-    static int accent(Look look) {
-        switch (look) {
-            case EVENT: return EVENT;
-            case WATER: return WATER;
-            case HABIT: return HABIT;
-            case MEAL: return MEAL;
-            case ALARM: return ALARM;
-            case REMINDER: return WHITE_87;
-            default: return TASK;
-        }
     }
 
     /** The label and icon on a primary filled with {@code accent}. */

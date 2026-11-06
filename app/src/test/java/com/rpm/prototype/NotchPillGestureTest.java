@@ -5,11 +5,8 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
-import android.content.SharedPreferences;
-import java.lang.reflect.Proxy;
 import java.time.Instant;
 import java.time.ZoneId;
-import java.util.HashMap;
 import java.util.Map;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -51,42 +48,20 @@ public class NotchPillGestureTest {
                 .put("mealPlan", new JSONObject().put("slots", new JSONArray().put(
                         new JSONObject().put("slot", "dinner").put("at", "20:00").put("on", !water))));
         NotchData data = NotchData.parse(new JSONObject().put("planner", new JSONObject().put("body", body)), null);
-        Map<String, Long> saved = new HashMap<>();
-        Map<String, Long> snoozes = new HashMap<>();
-        SharedPreferences prefs = preferences(saved);
-        NotchScene due = new NotchScene(data, NOW, snoozes, ZONE, false);
+        NotchOffer.Scene due = scene(data, NOW, Map.of());
         assertTrue(new NotchFrame(NotchFrame.Mode.PILL, due, null, null).habitDrop());
         assertEquals(IslandGesture.PillAction.LATER, IslandGesture.pillAction(gesture));
-        assertTrue(NotchSnooze.later(due, prefs, NOW));
+        if (!(due.later() instanceof NotchOffer.Act.Local later)) throw new AssertionError("Later saves nothing to the plan: " + due.later());
+        Map<String, Long> saved = NotchModules.toSnoozes(NotchModules.apply(later, NotchOffer.Inputs.of(data, NOW, ZONE, false), Map.of()));
         String key = water ? "water" : "meal:dinner";
-        assertEquals(Long.valueOf(NOW + 15 * 60_000L), saved.get("snooze:" + key));
+        assertEquals(Long.valueOf(NOW + 15 * 60_000L), saved.get(key));
         assertEquals(1, saved.size());
-        saved.forEach((k, v) -> snoozes.put(k.substring("snooze:".length()), v));
-        NotchScene held = new NotchScene(data, NOW, snoozes, ZONE, false);
+        NotchOffer.Scene held = scene(data, NOW, saved);
         assertFalse(new NotchFrame(NotchFrame.Mode.PILL, held, null, null).showsPill());
-        assertEquals(due.water.count, held.water.count);
-        assertNotNull(new NotchScene(data, NOW + 15 * 60_000L, snoozes, ZONE, false).topHabit);
+        assertNotNull(scene(data, NOW + 15 * 60_000L, saved).nudge());
     }
 
-    private static SharedPreferences preferences(Map<String, Long> saved) {
-        Map<String, Long> pending = new HashMap<>();
-        SharedPreferences.Editor editor = (SharedPreferences.Editor) Proxy.newProxyInstance(
-                SharedPreferences.Editor.class.getClassLoader(), new Class<?>[]{SharedPreferences.Editor.class},
-                (proxy, method, args) -> {
-                    if (method.getName().equals("putLong")) {
-                        pending.put((String) args[0], (Long) args[1]);
-                        return proxy;
-                    }
-                    if (method.getName().equals("apply")) {
-                        saved.putAll(pending);
-                        return null;
-                    }
-                    throw new AssertionError(method.getName());
-                });
-        return (SharedPreferences) Proxy.newProxyInstance(SharedPreferences.class.getClassLoader(),
-                new Class<?>[]{SharedPreferences.class}, (proxy, method, args) -> {
-                    if (method.getName().equals("edit")) return editor;
-                    throw new AssertionError(method.getName());
-                });
+    private static NotchOffer.Scene scene(NotchData data, long now, Map<String, Long> snoozes) {
+        return NotchModules.scene(NotchOffer.Inputs.of(data, now, ZONE, false), NotchModules.fromSnoozes(snoozes));
     }
 }
