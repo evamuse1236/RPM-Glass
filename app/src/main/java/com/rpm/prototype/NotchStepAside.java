@@ -1,5 +1,7 @@
 package com.rpm.prototype;
 
+import android.app.usage.UsageEvents;
+import android.app.usage.UsageStatsManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -44,6 +46,13 @@ final class NotchStepAside {
 
     static final String PREFS = "notch";
     static final String PAUSED_FOR = "step_aside_for";
+    static final String PAUSED_AT = "step_aside_at";
+
+    /** The phone-lock prompt that GPay and Paytm open over themselves (measured on the S24 FE, 2026-11-20). */
+    static final String UNLOCK_PROMPT = "com.android.settings.password.ConfirmDeviceCredentialActivity";
+
+    /** A pause never lasts longer than this, even if the notch misses the payment app leaving. */
+    static final long MAX_PAUSE_MS = 15 * 60_000L;
 
     private NotchStepAside() {}
 
@@ -51,30 +60,73 @@ final class NotchStepAside {
         return pkg != null && PAYMENT_APPS.contains(pkg);
     }
 
-    /** Come back only once a known app other than a payment app, Android's own unlock or RPM's overlay is in front. */
-    static boolean shouldReturn(String foreground, String self) {
-        if (foreground == null || foreground.isEmpty()) return false;
-        if (isPaymentApp(foreground) || foreground.equals(self)) return false;
-        return !foreground.equals("com.android.systemui") && !foreground.equals("android");
+    /** Come back once a screen other than a payment app, its unlock prompt, system chrome or RPM itself comes to the front. */
+    static boolean shouldReturn(String pkg, String cls, String self) {
+        if (pkg == null || pkg.isEmpty()) return false;
+        if (isPaymentApp(pkg) || pkg.equals(self)) return false;
+        if (pkg.equals("com.android.systemui") || pkg.equals("android")) return false;
+        return !(pkg.equals("com.android.settings") && UNLOCK_PROMPT.equals(cls));
+    }
+
+    /** Whether the pause began longer ago than the limit allows. */
+    static boolean overTime(long pausedAt, long now) {
+        return pausedAt > 0 && now - pausedAt > MAX_PAUSE_MS;
+    }
+
+    /** Where the next usage query starts: an overlap with the last one, because Android stamps an event before it can be read. */
+    static long queryFrom(long pausedAt, long lastQuery, long overlapMs) {
+        return lastQuery == 0 ? pausedAt : Math.max(pausedAt, lastQuery - overlapMs);
+    }
+
+    /** Whether this service is in the enabled-services string. */
+    static boolean contains(String enabled, String self) {
+        if (enabled == null) return false;
+        for (String s : enabled.split(":")) if (s.equalsIgnoreCase(self)) return true;
+        return false;
+    }
+
+    /** The package and time of the last screen that came to the front in the past 15 minutes, ignoring system chrome. */
+    static String[] front(Context c, long now) {
+        UsageEvents events = c.getSystemService(UsageStatsManager.class).queryEvents(now - MAX_PAUSE_MS, now);
+        UsageEvents.Event e = new UsageEvents.Event();
+        String[] last = null;
+        while (events.getNextEvent(e)) {
+            if (e.getEventType() != UsageEvents.Event.ACTIVITY_RESUMED) continue;
+            String pkg = e.getPackageName();
+            if (pkg.equals("com.android.systemui") || pkg.equals("android")) continue;
+            last = new String[] {pkg, Long.toString(e.getTimeStamp())};
+        }
+        return last;
     }
 
     /** The enabled-services string with this service added once, keeping every other service. */
     static String withService(String enabled, String self) {
-        if (enabled == null || enabled.isEmpty()) return self;
-        for (String s : enabled.split(":")) if (s.equalsIgnoreCase(self)) return enabled;
-        return enabled + ":" + self;
+        if (enabled == null || enabled.isEmpty() || enabled.equals("null")) return self;
+        return contains(enabled, self) ? enabled : enabled + ":" + self;
     }
 
     static String pausedFor(Context c) {
         return prefs(c).getString(PAUSED_FOR, null);
     }
 
-    static void markPaused(Context c, String pkg) {
-        prefs(c).edit().putString(PAUSED_FOR, pkg).commit();
+    static long pausedAt(Context c) {
+        return prefs(c).getLong(PAUSED_AT, 0);
+    }
+
+    static void markPaused(Context c, String pkg, long at) {
+        prefs(c).edit().putString(PAUSED_FOR, pkg).putLong(PAUSED_AT, at).commit();
     }
 
     static void clear(Context c) {
-        prefs(c).edit().remove(PAUSED_FOR).commit();
+        prefs(c).edit().remove(PAUSED_FOR).remove(PAUSED_AT).commit();
+    }
+
+    static String self(Context c) {
+        return new ComponentName(c, NotchAccessibilityService.class).flattenToString();
+    }
+
+    static boolean isEnabled(Context c) {
+        return contains(Settings.Secure.getString(c.getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES), self(c));
     }
 
     static boolean canReturnByItself(Context c) {
@@ -84,7 +136,7 @@ final class NotchStepAside {
     /** Turns RPM Notch back on in Android. Returns false when RPM may not write that setting. */
     static boolean turnServiceBackOn(Context c) {
         if (!canReturnByItself(c)) return false;
-        String self = new ComponentName(c, NotchAccessibilityService.class).flattenToString();
+        String self = self(c);
         String enabled = Settings.Secure.getString(c.getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
         try {
             Settings.Secure.putString(c.getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, withService(enabled, self));

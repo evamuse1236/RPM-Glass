@@ -5,6 +5,8 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.Settings;
 import android.text.TextUtils;
 import android.view.accessibility.AccessibilityEvent;
@@ -27,7 +29,10 @@ public final class NotchAccessibilityService extends AccessibilityService {
     }
 
     private final NotchController notch = new NotchController(this);
+    private final Handler handler = new Handler(Looper.getMainLooper());
     private boolean steppingAside;
+    private static final int FRONT_TRIES = 4;
+    private static final long FRONT_RETRY_MS = 250;
 
     @Override
     protected void onServiceConnected() {
@@ -47,9 +52,31 @@ public final class NotchAccessibilityService extends AccessibilityService {
 
     /** Payment apps refuse to pay while this service is on, so it turns itself off until another app is in front. */
     private void stepAside(String pkg) {
+        stepAside(pkg, FRONT_TRIES);
+    }
+
+    private void stepAside(String pkg, int tries) {
         if (steppingAside) return;
+        long at = System.currentTimeMillis();
+        if (NotchReturnService.hasUsageAccess(this)) {
+            // A late window event from a payment app that was just left must not pause the notch again.
+            // Android may not have stamped the payment app's start yet, so look again a few times before giving up.
+            String[] front;
+            try {
+                front = NotchStepAside.front(this, at);
+            } catch (RuntimeException e) {
+                front = null;
+            }
+            if (front == null || !front[0].equals(pkg)) {
+                handler.removeCallbacksAndMessages(null);
+                if (tries > 1) handler.postDelayed(() -> stepAside(pkg, tries - 1), FRONT_RETRY_MS);
+                return;
+            }
+            at = Long.parseLong(front[1]);
+        }
+        handler.removeCallbacksAndMessages(null);
         steppingAside = true;
-        NotchStepAside.markPaused(this, pkg);
+        NotchStepAside.markPaused(this, pkg, at);
         NotchActions.log(this, "notch.step_aside", "paused", NotchActions.payload("for", pkg));
         NotchReturnService.start(this, pkg);
         NotchController.safely("step aside", notch::detach);
@@ -67,6 +94,7 @@ public final class NotchAccessibilityService extends AccessibilityService {
 
     @Override
     public boolean onUnbind(Intent intent) {
+        handler.removeCallbacksAndMessages(null);
         NotchController.safely("unbind", notch::detach);
         NotchSetup.check(this);
         return true;
