@@ -64,8 +64,7 @@ final class NotchStepAside {
     static boolean shouldReturn(String pkg, String cls, String self) {
         if (pkg == null || pkg.isEmpty()) return false;
         if (isPaymentApp(pkg) || pkg.equals(self)) return false;
-        if (pkg.equals("com.android.systemui") || pkg.equals("android")) return false;
-        return !(pkg.equals("com.android.settings") && UNLOCK_PROMPT.equals(cls));
+        return !isChrome(pkg, cls);
     }
 
     /** Whether the pause began longer ago than the limit allows. */
@@ -85,7 +84,13 @@ final class NotchStepAside {
         return false;
     }
 
-    /** The package and time of the last screen that came to the front in the past 15 minutes, ignoring system chrome. */
+    /** System UI and the phone-lock prompt a payment app opens over itself never count as the app in front. */
+    static boolean isChrome(String pkg, String cls) {
+        if (pkg == null) return true;
+        return pkg.equals("com.android.systemui") || pkg.equals("android") || (pkg.equals("com.android.settings") && UNLOCK_PROMPT.equals(cls));
+    }
+
+    /** The package and time of the last screen that came to the front in the past 15 minutes, ignoring system chrome and the unlock prompt. */
     static String[] front(Context c, long now) {
         UsageEvents events = c.getSystemService(UsageStatsManager.class).queryEvents(now - MAX_PAUSE_MS, now);
         UsageEvents.Event e = new UsageEvents.Event();
@@ -93,7 +98,7 @@ final class NotchStepAside {
         while (events.getNextEvent(e)) {
             if (e.getEventType() != UsageEvents.Event.ACTIVITY_RESUMED) continue;
             String pkg = e.getPackageName();
-            if (pkg.equals("com.android.systemui") || pkg.equals("android")) continue;
+            if (isChrome(pkg, e.getClassName())) continue;
             last = new String[] {pkg, Long.toString(e.getTimeStamp())};
         }
         return last;

@@ -39,6 +39,14 @@ public class NotchStepAsideTest {
     }
 
     @Test
+    public void theUnlockPromptNeverHidesThePaymentAppBehindIt() {
+        assertTrue("Paytm's and GPay's phone-lock prompt (2026-11-21 14:57:56)", NotchStepAside.isChrome("com.android.settings", NotchStepAside.UNLOCK_PROMPT));
+        assertTrue(NotchStepAside.isChrome("com.android.systemui", "x"));
+        assertFalse(NotchStepAside.isChrome("com.android.settings", "com.android.settings.SubSettings"));
+        assertFalse(NotchStepAside.isChrome("net.one97.paytm", "x"));
+    }
+
+    @Test
     public void eachPollReReadsAnOverlapSoALateEventIsNotMissed() {
         assertEquals("first poll reads from the pause", 1_000L, NotchStepAside.queryFrom(1_000L, 0, 3_000));
         assertEquals("never before the pause", 1_000L, NotchStepAside.queryFrom(1_000L, 2_000L, 3_000));
@@ -81,6 +89,8 @@ public class NotchStepAsideTest {
         assertTrue(service.indexOf("isPaymentApp") < service.indexOf("notch::onWindowEvent"));
         assertTrue(service.contains("disableSelf()"));
         assertTrue("a late payment-app event after Home must not pause again", service.contains("!front[0].equals(pkg)"));
+        assertTrue("the usage log can lag; look for 3 s", service.contains("FRONT_TRIES = 12") && service.contains("FRONT_RETRY_MS = 250"));
+        assertTrue("a skipped step-aside says why", service.contains("\"skipped\""));
         assertTrue("events arrive at once, before the payment app's check", source("src/main/res/xml/notch_accessibility.xml").contains("notificationTimeout=\"0\""));
         assertTrue("a paused notch is not reported as broken", source("src/main/java/com/rpm/prototype/NotchSetup.java").contains("NotchStepAside.pausedFor(c) != null"));
     }

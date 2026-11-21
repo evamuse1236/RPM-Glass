@@ -31,7 +31,7 @@ public final class NotchAccessibilityService extends AccessibilityService {
     private final NotchController notch = new NotchController(this);
     private final Handler handler = new Handler(Looper.getMainLooper());
     private boolean steppingAside;
-    private static final int FRONT_TRIES = 4;
+    private static final int FRONT_TRIES = 12;
     private static final long FRONT_RETRY_MS = 250;
 
     @Override
@@ -60,7 +60,7 @@ public final class NotchAccessibilityService extends AccessibilityService {
         long at = System.currentTimeMillis();
         if (NotchReturnService.hasUsageAccess(this)) {
             // A late window event from a payment app that was just left must not pause the notch again.
-            // Android may not have stamped the payment app's start yet, so look again a few times before giving up.
+            // Android may not have stamped the payment app's start yet, so look again for 3 s before giving up.
             String[] front;
             try {
                 front = NotchStepAside.front(this, at);
@@ -70,6 +70,7 @@ public final class NotchAccessibilityService extends AccessibilityService {
             if (front == null || !front[0].equals(pkg)) {
                 handler.removeCallbacksAndMessages(null);
                 if (tries > 1) handler.postDelayed(() -> stepAside(pkg, tries - 1), FRONT_RETRY_MS);
+                else NotchActions.log(this, "notch.step_aside", "skipped", NotchActions.payload("for", pkg, "front", front == null ? "" : front[0]));
                 return;
             }
             at = Long.parseLong(front[1]);

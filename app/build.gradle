@@ -11,8 +11,8 @@ android {
         applicationId "com.rpm.prototype"
         minSdk 26
         targetSdk 36
-        versionCode 52
-        versionName "0.52-notch-return"
+        versionCode 53
+        versionName "0.53-notch-unlock-prompt"
         testInstrumentationRunner "com.rpm.prototype.OfflineTests"
         buildConfigField "String", "TELEGRAM_BRIDGE", "\"${rpmTelegramBridge}\""
     }
