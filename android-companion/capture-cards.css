@@ -69,7 +69,7 @@
 
 .card-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px;margin-block-start:-4px}
 /* On a receipt the footer's text buttons sit flush under the chips, and their words end on the card's content edge: the 40dp button's own padding is the 12dp they give back. */
-.receipt>.card-actions{margin-block-start:-12px;margin-inline-end:-12px}
+.receipt>.card-actions{margin-block-start:0;margin-inline-end:-12px}
 .card-actions .countdown{margin-inline-end:auto;font:var(--body-small);color:var(--bar-on-variant)}
 .card-actions .countdown.stopped{visibility:hidden}
 .btn{
@@ -271,7 +271,7 @@ button.voice-item:focus-visible{outline:2px solid var(--bar-primary);outline-off
 .chip-item{position:relative}
 .chip-item>.ink-rule{translate:0 -10px}
 .ink-strike{position:absolute;inset-inline-start:-2px;inset-block-start:calc(50% - 4px);inline-size:calc(100% + 4px);block-size:8px;overflow:visible;pointer-events:none}
-.ink-strike path{fill:none;stroke:var(--ink);stroke-width:3;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.ink-strike path{fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round;vector-effect:non-scaling-stroke}
 .card.undone>.words{text-decoration:line-through 2px var(--ink)}
 .ink-tick{flex:none;inline-size:24px;block-size:24px;overflow:visible}
 .ink-tick path{fill:none;stroke:var(--ink-ok);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}

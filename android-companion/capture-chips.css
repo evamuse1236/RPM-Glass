@@ -17,8 +17,8 @@
 .edit-chip .chip-label{min-inline-size:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .edit-chip.empty{background:transparent;border:1px dashed var(--ink-muted);color:var(--bar-on-variant)}
 .edit-chip.empty .ms{color:var(--bar-on-variant)}
-.edit-chip.lit{background:var(--bar-accent);color:var(--bar-on-accent)}
-.edit-chip.lit .ms{color:var(--bar-on-accent)}
+.edit-chip.lit{background:color-mix(in oklch,var(--ink-you) 16%,var(--bar));color:var(--bar-on)}
+.edit-chip.lit .ms{color:var(--ink-you)}
 .edit-chip.must .ms{color:var(--bar-warn)}
 .edit-chip.open{border:1px solid var(--bar-primary)}
 .edit-chip.failed{border:1px solid var(--bar-error)}
@@ -43,7 +43,7 @@
 .tray-picks.long::-webkit-scrollbar{display:none}
 .chip-tray .tiles.tray-picks{flex-wrap:nowrap}
 .tray-pick{flex:none;white-space:nowrap}
-.tray-pick.current{background:var(--bar-accent);color:var(--bar-on-accent)}
+.tray-pick.current{background:color-mix(in oklch,var(--ink-you) 16%,var(--bar));color:var(--bar-on)}
 .time-range{inline-size:100%;min-block-size:40px;margin:0;accent-color:var(--bar-primary)}
 .tray-text,.item-title-edit{box-sizing:border-box;inline-size:100%;min-block-size:40px;padding:8px 12px;border:0;border-radius:8px;background:var(--bar-highest);color:var(--bar-on);font:var(--body-large);resize:none;field-sizing:content;overflow:hidden}
 .tray-text:focus-visible,.item-title-edit:focus-visible{outline:2px solid var(--bar-primary);outline-offset:0}

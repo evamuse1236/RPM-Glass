@@ -4,7 +4,7 @@
  * three pre-drawn frames every 150ms) while the bar is live and for 900ms after a card enters. Hand marks (dividers,
  * strikes, the receipt's tick) are drawn once and stay still.
  */
-import {wobblyRect,WAVY,TICK} from './capture-ink.mjs';
+import {wobblyRect,WAVY,DIVIDER,TICK} from './capture-ink.mjs';
 import {reducedMotion} from './capture-presentation.mjs';
 
 const SVGNS='http://www.w3.org/2000/svg';
@@ -13,7 +13,7 @@ export const CARD_BOIL_MS=900;
 /** Slips: what gets an ink outline. Dashed slips (nothing was written) get a still 1px dashed edge and no shadow. */
 export const SLIPS='.card,#panel,#sheet';
 /** Rows that get a hand divider above them, picked from WAVY by row index. */
-export const RULED='.agenda-row+.agenda-row,.history-row~.history-row,.chip-item+.chip-item,.voice-fold.open+.voice-table';
+export const RULED='.agenda-row+.agenda-row,.history-row~.history-row,.chip-item+.chip-item,.voice-fold.open+.voice-table,.sheet-row+.sheet-row';
 /** Words a strike draws through: a moved-to-Trash voice row (line-clamped text uses a CSS line-through). */
 export const STRUCK='.voice-row.gone .voice-title';
 /** Ticks drawn in place of a filled check icon. */
@@ -55,8 +55,8 @@ export function drawSlip(slip,frame=slip.frame){
 
 function rule(doc,node,i){
  if(node.querySelector(':scope>.ink-rule'))return;
- const s=svg(doc,'ink-rule','0 0 100 8');s.setAttribute('preserveAspectRatio','none');
- s.append(path(doc,'',WAVY[i%3]));
+ const s=svg(doc,'ink-rule','0 0 340 8');s.setAttribute('preserveAspectRatio','none');
+ s.append(path(doc,'',DIVIDER[i%3]));
  node.insertBefore(s,node.firstChild);
 }
 function strike(doc,node,i){
@@ -107,7 +107,7 @@ export function installSlips({doc=globalThis.document,reduced=reducedMotion,ever
  }
  function scan(){
   for(const n of doc.querySelectorAll(SLIPS))adopt(n);
-  for(const host of doc.querySelectorAll('#content,#forming'))markUp(host,doc);
+  for(const host of doc.querySelectorAll('#content,#forming,#sheet'))markUp(host,doc);
   wake();
  }
  scan();

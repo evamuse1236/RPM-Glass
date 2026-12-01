@@ -128,18 +128,21 @@ test('while a session is open the ink string follows the call: Hang up, the stag
  assert.equal(word.textContent,'Saving');
  composer.voice({phase:'working',moment:{n:1,kind:'writing'}});
  assert.equal(line.dataset.saved,'1','a save folds the string into a tick');
+ assert.equal(word.textContent,'Saved','the word agrees with the tick');
  composer.voice({phase:'working',moment:{n:1,kind:'writing'}});
  assert.equal(line.dataset.saved,'1','the same save never ticks twice');
  composer.voice({phase:'listening',moment:{n:2,kind:'oops'}});
  assert.equal(line.dataset.saved,'1','a failed save plays no tick');
  assert.equal(line.dataset.failed,'1','a failed save snaps the string');
+ assert.equal(word.textContent,'Not saved','the word agrees with the snap');
  composer.voice({phase:'speaking'});
  assert.equal(line.dataset.mode,'speaking');
  assert.equal(stage.getAttribute('aria-label'),'Stop RPM talking');
  composer.voice({});
  assert.equal(panel.dataset.voice,'off');
  assert.equal(line.dataset.mode,'idle','the string is still again when the call ends');
- assert.equal(word.textContent,'Tap to talk');
+ await new Promise(r=>setTimeout(r,(0.9+1)*1000+60));
+ assert.equal(word.textContent,'Tap to talk','the mark word gives way to the phase word once the snap has played');
  assert.equal(dictate.getAttribute('aria-label'),'Voice input');
 
  let stopped=0,started=0,release;

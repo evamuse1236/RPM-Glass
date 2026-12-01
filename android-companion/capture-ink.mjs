@@ -220,5 +220,11 @@ export const WAVY=Object.freeze([
  'M0 3.5C25 5 45 3 65 4.5S90 5 100 3.5',
  'M0 4C15 5 35 3 55 4S85 5 100 3.8',
 ]);
+/** Three fixed wavy dividers in a 340×8 box, so they stay wavy when stretched across a card. */
+export const DIVIDER=Object.freeze([
+ 'M0 4C40 2 80 6 120 4S200 2 240 5S300 3 340 4',
+ 'M0 5C50 3 90 6 140 4S220 3 260 5S320 4 340 3',
+ 'M0 3C30 5 90 3 130 5S210 6 250 3S310 5 340 4',
+]);
 /** The tick a receipt draws, in a 24×24 box. */
 export const TICK='M5 12.5l4.5 4.5L19 7.5';

@@ -2,7 +2,7 @@
 // switch and Hang up in voice mode, or the field, the mic (back to voice) and Send in typing mode. The stage holds
 // the call's word and the ink string (capture-ink.mjs) that listens, thinks, talks, folds into a tick on a save and
 // snaps on a failed one.
-import {inkLineNode,inkPlayer,inkDirector,FAILED} from './capture-ink.mjs';
+import {inkLineNode,inkPlayer,inkDirector,FAILED,SAVED} from './capture-ink.mjs';
 
 const MAX_LINES=6;
 const ONE='one',MANY='many';
@@ -59,7 +59,7 @@ export function installComposer({onSubmit,onInput,onVoice,onStage=onVoice,onType
  const line=inkLineNode(document);
  stage.append(line);
  const player=inkPlayer(line),follow=inkDirector(player);
- let failUntil=0,modeTimer=0,seenMoment=0;
+ let failUntil=0,modeTimer=0,seenMoment=0,markedMoment=0,markUntil=0,markWord='',markTimer=0,lastState={};
  const setMode=next=>{clearTimeout(modeTimer);panel.dataset.mode=next;};
  /** Typing mode, but only once a failed save's snap has played. */
  const toType=()=>{const wait=failUntil-Date.now();if(wait>0){clearTimeout(modeTimer);modeTimer=setTimeout(()=>setMode('type'),wait);}else setMode('type');};
@@ -100,7 +100,9 @@ export function installComposer({onSubmit,onInput,onVoice,onStage=onVoice,onType
    showVoice(panel,dictate,state);follow(state);
    const live=LIVE.has(state?.phase);
    if(live&&was==='idle')setMode('voice');
-   const text=WORDS[live?state.phase:'idle'];
+   if(state?.moment&&state.moment.n!==markedMoment){markedMoment=state.moment.n;markUntil=Date.now()+(state.moment.kind==='oops'?FAILED.total+1:SAVED.fold+SAVED.hold)*1000;markWord=state.moment.kind==='oops'?'Not saved':'Saved';clearTimeout(markTimer);markTimer=setTimeout(()=>this.voice(lastState),markUntil-Date.now()+20);}
+   lastState=state;
+   const text=Date.now()<markUntil?markWord:WORDS[live?state.phase:'idle'];
    if(word.textContent!==text)word.textContent=text;
    stage.setAttribute('aria-label',live?(state.phase==='speaking'?'Stop RPM talking':text):'Tap to talk');
   },

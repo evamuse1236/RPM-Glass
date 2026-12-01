@@ -245,6 +245,7 @@ export function mountCapture(platform){
   message.placeholder=voiceMode.active()?CALL_WORDS[phase]:answerDraft()||latest()?.clarification?.open?'Or answer in your own words':s.focusedDraftId?'Tell me what to change':'Capture a thought';
   for(const b of content.querySelectorAll('button'))if(!b.closest('.view-head'))b.disabled=s.busy;
   $('send').disabled=s.busy||voiceMode.active();composer.voice({phase:phase??voiceMode.failure?.phase??null,listening:s.listening,busy:s.busy,moment:voiceMode.moment});
+  const m=voiceMode.moment;if(m?.kind==='oops'&&m.n!==s.oopsShown){s.oopsShown=m.n;status('Not saved. Your words are kept in History.',true);}
   formNow();
   startVoiceWhenReady();
  }
