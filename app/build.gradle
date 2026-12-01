@@ -4,6 +4,8 @@ def rpmLocalFile = rootProject.file('local.properties')
 if (rpmLocalFile.exists()) rpmLocalFile.withInputStream { rpmLocalProperties.load(it) }
 def rpmDebugKeystore = rpmLocalProperties.getProperty('rpm.debugKeystore')
 def rpmTelegramBridge = rpmLocalProperties.getProperty('rpm.telegramBridge') ?: System.getenv('RPM_TELEGRAM_BRIDGE') ?: ''
+def rpmUploadKeystore = rpmLocalProperties.getProperty('rpm.uploadKeystore')
+def rpmUploadPassword = System.getenv('RPM_UPLOAD_KEYSTORE_PASSWORD')
 android {
     namespace "com.rpm.prototype"
     compileSdk 36
@@ -11,10 +13,11 @@ android {
         applicationId "com.rpm.prototype"
         minSdk 26
         targetSdk 36
-        versionCode 51
+        versionCode((project.findProperty("rpmVersionCode") ?: "51") as int)
         versionName "0.51-planner-pages"
         testInstrumentationRunner "com.rpm.prototype.OfflineTests"
         buildConfigField "String", "TELEGRAM_BRIDGE", "\"${rpmTelegramBridge}\""
+        manifestPlaceholders = [appLabel: "RPM"]
     }
     sourceSets.main.assets.srcDir(layout.buildDirectory.dir("generated/syncAssets"))
     buildFeatures { buildConfig true }
@@ -23,6 +26,20 @@ android {
         coreLibraryDesugaringEnabled true
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
+    }
+    signingConfigs {
+        if (rpmUploadKeystore && rpmUploadPassword) {
+            upload {
+                storeFile file(rpmUploadKeystore)
+                storePassword rpmUploadPassword
+                keyAlias 'upload'
+                keyPassword rpmUploadPassword
+            }
+        }
+    }
+    buildTypes {
+        debug { manifestPlaceholders = [appLabel: "RPM Dev"] }
+        release { if (rpmUploadKeystore && rpmUploadPassword) signingConfig signingConfigs.upload }
     }
     if (rpmDebugKeystore) {
         def originalKeystore = rootProject.file(rpmDebugKeystore)
@@ -36,6 +53,9 @@ android {
             }
         }
     }
+}
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant -> variant.applicationId.set("rpm.vishwa") }
 }
 dependencies {
     implementation "com.squareup.okhttp3:okhttp:4.12.0"
