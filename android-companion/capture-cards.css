@@ -64,7 +64,7 @@
 .kept-words:focus-visible{outline:2px solid var(--bar-primary);outline-offset:2px}
 .kept-words:active{background:color-mix(in oklch,var(--bar-on) 8%,transparent)}
 .must-mark{color:var(--bar-warn);font-size:20px;vertical-align:-3px}
-.warn{display:flex;gap:8px;align-items:flex-start;font:var(--body-medium);color:var(--bar-warn)}
+.warn{display:flex;gap:8px;align-items:flex-start;font:var(--body-medium);color:var(--ink-err)}
 .warn .ms{font-size:20px;margin-block-start:1px}
 
 .card-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px;margin-block-start:-4px}
@@ -125,7 +125,7 @@
 .card.answer .agenda{min-block-size:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;
   animation:inner-fade linear both;animation-timeline:scroll(self block);mask-image:linear-gradient(to bottom,#000 calc(100% - var(--inner-fade)),transparent)}
 .card.answer .agenda::-webkit-scrollbar{display:none}
-.agenda-row.done .agenda-title{position:relative;color:var(--bar-on-variant)}
+.agenda-row.done .agenda-title{color:var(--bar-on-variant);text-decoration:line-through 2px var(--ink-muted)}
 .big-number{font:var(--display-small);font-variant-numeric:tabular-nums}
 
 .view{max-block-size:100%;min-block-size:0;overflow-y:auto;overscroll-behavior:contain;padding-block-start:8px}
@@ -190,7 +190,7 @@
 .forming-title{margin:0;min-inline-size:0;font:var(--body-large);color:var(--bar-on);overflow-wrap:break-word;text-wrap:pretty}
 .forming .facts:empty{display:none}
 /* Reading is a status, not a value: no chip fill, just a quiet line that shimmers while the read runs. */
-.fact-reading{min-block-size:20px;padding:0;background:none;color:var(--bar-on-variant);font:var(--label-medium)}
+.fact-reading{min-block-size:20px;padding:0;border:0;background:none;color:var(--bar-on-variant);font:var(--label-medium)}
 .fact-reading .ms{font-size:16px;color:var(--bar-primary)}
 @media (prefers-reduced-motion:no-preference){
   .fact.pop{animation:fact-pop var(--dur-medium2) var(--ease-spring)}
@@ -272,10 +272,10 @@ button.voice-item:focus-visible{outline:2px solid var(--bar-primary);outline-off
 .chip-item>.ink-rule{translate:0 -10px}
 .ink-strike{position:absolute;inset-inline-start:-2px;inset-block-start:calc(50% - 4px);inline-size:calc(100% + 4px);block-size:8px;overflow:visible;pointer-events:none}
 .ink-strike path{fill:none;stroke:var(--ink);stroke-width:3;stroke-linecap:round;vector-effect:non-scaling-stroke}
-.card.undone>.words{position:relative;justify-self:start}
+.card.undone>.words{text-decoration:line-through 2px var(--ink)}
 .ink-tick{flex:none;inline-size:24px;block-size:24px;overflow:visible}
 .ink-tick path{fill:none;stroke:var(--ink-ok);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
-.receipt>.kicker:has(>.ink-tick)>.ms,.kept-words:has(>.ink-tick)>.ms{display:none}
+.receipt>.kicker:has(>.ink-tick)>.ms,.saved>.kicker:has(>.ink-tick)>.ms,.kept-words:has(>.ink-tick)>.ms{display:none}
 @media (prefers-reduced-motion:no-preference){
   .ink-strike path,.ink-tick path{stroke-dasharray:1 1;animation:ink-draw var(--dur-medium1) var(--ease-emphasized) both}
   .ink-tick{animation:tick-tip var(--dur-medium2) var(--ease-spring) both}

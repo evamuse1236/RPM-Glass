@@ -14,10 +14,10 @@ export const CARD_BOIL_MS=900;
 export const SLIPS='.card,#panel,#sheet';
 /** Rows that get a hand divider above them, picked from WAVY by row index. */
 export const RULED='.agenda-row+.agenda-row,.history-row~.history-row,.chip-item+.chip-item,.voice-fold.open+.voice-table';
-/** Words a strike draws through: a moved-to-Trash voice row, a done agenda row, an undone receipt's words. */
-export const STRUCK='.voice-row.gone .voice-title,.agenda-row.done .agenda-title,.card.undone>.words';
+/** Words a strike draws through: a moved-to-Trash voice row (line-clamped text uses a CSS line-through). */
+export const STRUCK='.voice-row.gone .voice-title';
 /** Ticks drawn in place of a filled check icon. */
-export const TICKED='.receipt>.kicker,.kept-words';
+export const TICKED='.receipt>.kicker,.saved>.kicker,.kept-words';
 
 const svg=(doc,cls,box)=>{const n=doc.createElementNS(SVGNS,'svg');n.classList.add(cls);n.setAttribute('aria-hidden','true');if(box)n.setAttribute('viewBox',box);return n;};
 const path=(doc,cls,d)=>{const n=doc.createElementNS(SVGNS,'path');if(cls)n.classList.add(cls);if(d)n.setAttribute('d',d);return n;};
@@ -29,7 +29,7 @@ export function inkSlip(node,doc=node.ownerDocument??globalThis.document){
  if(node.__slip)return node.__slip;
  const layer=svg(doc,'slip-ink');
  const shadow=path(doc,'slip-shadow'),paper=path(doc,'slip-paper'),edge=path(doc,'slip-edge');
- edge.setAttribute('pathLength','1');
+ if(!node.classList.contains('forming'))edge.setAttribute('pathLength','1');
  layer.append(shadow,paper,edge);
  node.insertBefore(layer,node.firstChild);
  node.classList.add('inked');

@@ -26,7 +26,7 @@ function walk(p,len,k,swing){
  }
  mx/=N;my/=N;for(let i=0;i<N;i++){p[2*i]-=mx;p[2*i+1]-=my;}
 }
-const TICK_OFFSET=(()=>{const q=new Float32Array(2*N);walk(q,LC,1,0);let a=1e9,b=-1e9,c=1e9,d=-1e9;
+const TICK_OFFSET=(()=>{const q=new Float32Array(2*N);walk(q,LC,1,0);let a=Infinity,b=-Infinity,c=Infinity,d=-Infinity;
  for(let i=0;i<N;i++){a=Math.min(a,q[2*i]);b=Math.max(b,q[2*i]);c=Math.min(c,q[2*i+1]);d=Math.max(d,q[2*i+1]);}return[-(a+b)/2,-(c+d)/2];})();
 
 /** Seconds: the string folds into the tick, holds it, then unfolds back. */
