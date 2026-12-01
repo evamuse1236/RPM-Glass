@@ -43,6 +43,8 @@ is the mint round trip (`Ttoken0` to `Ttoken1`), "Open" is tap to socket open.
 | fix 6: pre-open, Capture open 3 s first (`--preopen`) | open | 0.05 s, 0.06 s, 0.06 s, 0.06 s, 0.07 s, 0.07 s, 0.08 s, 0.08 s | none | before the tap | 0.01-0.03 s after the tap (replayed); really ready 1.34 s, 1.52 s, 2.12 s, 2.17 s, 2.18 s, 2.51 s before it (`Tpreready`) |
 | final (cf7dfcf + LiveHttp) | warm | 0.21 s, 0.24 s | none | 0.24 s, 0.27 s | 0.84 s, 0.89 s |
 | final | cold | 1.04 s | none | 1.08 s | 1.68 s |
+| review fixes (6f6e054), `--preopen` | open | 0.06 s, 0.10 s | none | before the tap | 0.02-0.03 s after the tap; really ready 2.09 s, 2.13 s before it |
+| review fixes (6f6e054) | warm | 0.20 s | none | 0.25 s | 0.85 s |
 
 One `--preopen` run of 9 (the first after an APK install) had no session ready at the tap: the socket opened 2.15 s
 after it and T4 came at 2.75 s; its cause was not found (guess: the first page load after an install is slow). The
