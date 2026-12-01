@@ -9,7 +9,7 @@ const TOKENS = 'theme.css';
 export const SCALE = Object.freeze({
   space: [0, 4, 8, 12, 16, 20, 24, 32, 48],
   keyline: [40, 56, 72, 120],
-  stroke: [1, 2],
+  stroke: [1, 2, 3, 4],
   icon: [20, 24],
   radius: [2, 4, 8, 12, 16, 20, 28, 36, 999],
 });

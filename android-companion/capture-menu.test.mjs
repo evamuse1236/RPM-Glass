@@ -12,7 +12,7 @@ const options = [...sheet.matchAll(/<button[^>]*data-go="([^"]+)"[^>]*>.*?<span 
 test('Capture\'s handle chevron opens the planner and holds More, not an overflow or a plus', () => {
   const more = html.match(/<button id="more"[^>]*>.*?<\/button>/)?.[0] ?? '';
   assert.match(more, /aria-label="Open planner"/);
-  assert.match(more, /<span class="ms" aria-hidden="true">expand_less<\/span>/);
+  assert.match(more, /<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path class="up"/);
   for (const attr of ['aria-haspopup="dialog"', 'aria-expanded="false"', 'aria-controls="sheet"']) assert.ok(more.includes(attr), attr);
   assert.doesNotMatch(html, /more_vert/, 'no overflow dots');
   assert.doesNotMatch(html, /id="plus"|>add</, 'no + icon in Capture');

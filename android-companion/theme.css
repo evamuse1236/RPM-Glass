@@ -93,13 +93,17 @@
   --ease-spring:cubic-bezier(.34,1.56,.64,1);
   --dur-press:100ms;--dur-settle:200ms;--dur-morph:350ms;
 
-  /* Capture's dark bar and + sheet (Claude Design, 2026-10-18): dark in both themes, built from the dark roles above */
-  --bar:#171719;--bar-high:#282a2c;--bar-highest:#333537;
-  --bar-on:#e3e3e3;--bar-on-variant:#c4c7c5;--bar-outline:#444746;
-  --bar-accent:#0842a0;--bar-on-accent:#d3e3fd;--bar-primary:#a8c7fa;--bar-on-primary:#062e6f;
-  --bar-error:#f2b8b5;--bar-on-error:#601410;--bar-error-container:#8c1d18;--bar-on-error-container:#f9dedc;--bar-warn:#fdd663;--bar-success:#6dd58c;--bar-success-core:#0f5223;
-  --bar-shadow:0 4px 16px rgba(0,0,0,.28),0 1px 3px rgba(0,0,0,.3);
-  --bar-area-0:#81c995;--bar-area-1:#fcad70;--bar-area-2:#8ab4f8;--bar-area-3:#d7aefb;--bar-area-4:#f28b82;--bar-area-5:#78d9ec;--bar-area-6:#ff8bcb;--bar-area-7:#bdc1c6;--bar-on-tone:#131314;
+  /* Capture (Scribble, 2026-12-02): paper slips drawn in ink. Light paper in the light theme, dark paper in dark.
+     --bar-* is the paper and its roles; --ink-* are the hand-drawn strokes. Blue ink is you, orange ink is RPM
+     (strokes of 2px or more only, never text). */
+  --bar:#ffffff;--bar-high:#e9eef6;--bar-highest:#dde3ea;
+  --bar-on:#1f1f1f;--bar-on-variant:#444746;--bar-outline:#c4c7c5;
+  --bar-accent:#d3e3fd;--bar-on-accent:#041e49;--bar-primary:#0b57d0;--bar-on-primary:#ffffff;
+  --bar-error:#b3261e;--bar-on-error:#ffffff;--bar-error-container:#f9dedc;--bar-on-error-container:#b3261e;--bar-warn:#b06000;--bar-success:#146c2e;--bar-success-core:#c4eed0;
+  --bar-area-0:#1e8e3e;--bar-area-1:#e37400;--bar-area-2:#1a73e8;--bar-area-3:#a142f4;--bar-area-4:#d93025;--bar-area-5:#12b5cb;--bar-area-6:#f538a0;--bar-area-7:#5f6368;--bar-on-tone:#ffffff;
+  --ink:#1f1f1f;--ink-muted:#444746;--ink-you:#0b57d0;--ink-rpm:#e37400;--ink-ok:#146c2e;--ink-err:#b3261e;
+  /* Hard shadows mean "paper you can press": no blur. */
+  --bar-shadow:0 4px 0 var(--ink);--ink-press:0 2px 0 var(--ink);
 }
 /* Dark: follows the system unless Settings → Theme pins light or dark (data-appearance on <html>). */
 @media (prefers-color-scheme:dark){:root:not([data-appearance=light]){
@@ -118,6 +122,12 @@
   --tone-meal:#fcad70;--tone-routine:#81c995;--tone-water:#8ab4f8;--on-tone:#131314;
   --float-border:#444746;--float-surface:#282a2c;--float-shadow:none;--sheet-surface:#282a2c;--sheet-raised:#333537;--sheet-card:#333537;
   --glass-blur:16px;--glass-saturate:1.08;--glass-border:oklch(100% none none / 8%);
+  --bar:#1e1f20;--bar-high:#282a2c;--bar-highest:#333537;
+  --bar-on:#e3e3e3;--bar-on-variant:#c4c7c5;--bar-outline:#444746;
+  --bar-accent:#0842a0;--bar-on-accent:#d3e3fd;--bar-primary:#a8c7fa;--bar-on-primary:#062e6f;
+  --bar-error:#f2b8b5;--bar-on-error:#601410;--bar-error-container:#8c1d18;--bar-on-error-container:#f9dedc;--bar-warn:#fdd663;--bar-success:#6dd58c;--bar-success-core:#0f5223;
+  --bar-area-0:#81c995;--bar-area-1:#fcad70;--bar-area-2:#8ab4f8;--bar-area-3:#d7aefb;--bar-area-4:#f28b82;--bar-area-5:#78d9ec;--bar-area-6:#ff8bcb;--bar-area-7:#bdc1c6;--bar-on-tone:#131314;
+  --ink:#e3e3e3;--ink-muted:#c4c7c5;--ink-you:#a8c7fa;--ink-rpm:#fcad70;--ink-ok:#6dd58c;--ink-err:#f2b8b5;
   --track-mix:34%;
   --nest-track-mix:0%;
   --nest-track-base:color-mix(in oklch, var(--outline) 50%, var(--outline-variant));
@@ -138,6 +148,12 @@
   --tone-meal:#fcad70;--tone-routine:#81c995;--tone-water:#8ab4f8;--on-tone:#131314;
   --float-border:#444746;--float-surface:#282a2c;--float-shadow:none;--sheet-surface:#282a2c;--sheet-raised:#333537;--sheet-card:#333537;
   --glass-blur:16px;--glass-saturate:1.08;--glass-border:oklch(100% none none / 8%);
+  --bar:#1e1f20;--bar-high:#282a2c;--bar-highest:#333537;
+  --bar-on:#e3e3e3;--bar-on-variant:#c4c7c5;--bar-outline:#444746;
+  --bar-accent:#0842a0;--bar-on-accent:#d3e3fd;--bar-primary:#a8c7fa;--bar-on-primary:#062e6f;
+  --bar-error:#f2b8b5;--bar-on-error:#601410;--bar-error-container:#8c1d18;--bar-on-error-container:#f9dedc;--bar-warn:#fdd663;--bar-success:#6dd58c;--bar-success-core:#0f5223;
+  --bar-area-0:#81c995;--bar-area-1:#fcad70;--bar-area-2:#8ab4f8;--bar-area-3:#d7aefb;--bar-area-4:#f28b82;--bar-area-5:#78d9ec;--bar-area-6:#ff8bcb;--bar-area-7:#bdc1c6;--bar-on-tone:#131314;
+  --ink:#e3e3e3;--ink-muted:#c4c7c5;--ink-you:#a8c7fa;--ink-rpm:#fcad70;--ink-ok:#6dd58c;--ink-err:#f2b8b5;
   --track-mix:34%;
   --nest-track-mix:0%;
   --nest-track-base:color-mix(in oklch, var(--outline) 50%, var(--outline-variant));

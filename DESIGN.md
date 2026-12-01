@@ -94,7 +94,7 @@ Material Symbols Rounded is bundled as a ligature font: `<span class="ms">add</s
 - Detail screens (Block, Project, Goal, Area), Settings, Search and the weekly review are pushed above the four destinations and honour Android Back. The navigation bar is hidden on Settings, Search and the review.
 - **Today:** a grey band with the big date and the next seven days, then a rounded sheet over it with the anytime chips and the day's timeline; the habit circle floats above Add. The older list layout keeps the band and runs on the sheet. Both are in [docs/design/today.md](docs/design/today.md).
 - **Weekly review:** a full-height route with a close button, a 4-segment progress bar, a scrolling body and a pinned footer (Back and one filled Next). See the flow below.
-- **Capture:** a dark composer floating over whatever app is open, dark in both themes; its layout is in [docs/design/capture-panel.md](docs/design/capture-panel.md).
+- **Capture:** Scribble (2026-12-02): paper slips drawn in ink floating over whatever app is open, following the phone theme; its layout is in [docs/design/capture-panel.md](docs/design/capture-panel.md).
 
 Content never nests more than one card level.
 

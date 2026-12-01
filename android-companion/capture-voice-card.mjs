@@ -7,7 +7,7 @@ const COLLECTION={task:'tasks',block:'blocks',project:'projects',goal:'goals',ar
 const GONE=new Set(['Moved to Trash','Trash']);
 
 /**
- * Words as they are heard, released at a steady pace (one word every `every` ms, two when far behind), each blurring in.
+ * Words as they are heard, released at a steady pace (one word every `every` ms, two when far behind), each fading in.
  * A transcript that rewrites earlier words, or Reduce Motion, shows the new text at once.
  */
 export function wordStream(node,{every=110,reduced=reducedMotion,onWords=()=>{}}={}){

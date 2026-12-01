@@ -119,7 +119,7 @@ export function receiptCard(capture,{canUndo,on,undoId}){
  if(change)node.append(change);
  const countdown=el('span','countdown');
  countdown.setAttribute('aria-live','off');
- node.append(actionsRow(countdown,canUndo?button('Undo',()=>on.undo(draft),{role:'text'}):null,
+ node.append(actionsRow(countdown,canUndo?button('Undo',()=>on.undo(draft),{role:'tonal'}):null,
   button('Open planner',on.openPlanner,{role:'text'})));
  return node;
 }
@@ -140,7 +140,7 @@ export function confirmCard(capture,{canUndo,on}){
  appendReceiptHelp(node,draft,on);
  if(draft.applied?.warning)node.append(warnLine(draft.applied.warning));
  node.append(words(capture.raw));
- node.append(actionsRow(canUndo?button('Undo',()=>on.undo(draft),{role:'text',iconName:'undo'}):el('span','quiet','Changed since; Undo is in the planner.'),
+ node.append(actionsRow(canUndo?button('Undo',()=>on.undo(draft),{role:'tonal',iconName:'undo'}):el('span','quiet','Changed since; Undo is in the planner.'),
   button('Keep',()=>on.keep(draft),{role:'filled',iconName:'check'})));
  return node;
 }

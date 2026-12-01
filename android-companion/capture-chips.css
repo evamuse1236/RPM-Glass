@@ -3,7 +3,7 @@
 .chip-item{display:flex;flex-direction:column;gap:8px;min-inline-size:0}
 
 .item-head{display:flex;align-items:center;gap:12px;min-block-size:40px;padding:0;border:0;border-radius:var(--r-tile);background:none;color:var(--bar-on);font:var(--body-large);text-align:start;cursor:pointer}
-.item-head .ms{font-size:24px;color:var(--bar-primary)}
+.item-head .ms{font-size:24px;color:var(--ink-you)}
 .item-title{flex:1;min-inline-size:0;overflow-wrap:break-word}
 .item-head.failed{color:var(--bar-error)}
 .item-head:focus-visible,.edit-chip:focus-visible,.item-compact:focus-visible,.tray-pick:focus-visible{outline:2px solid var(--bar-primary);outline-offset:2px}
@@ -11,11 +11,11 @@
 /* Compact 32dp chips, set values first; a set too long for one line wraps, so every chip shows whole. */
 .item-chips{display:flex;flex-wrap:wrap;gap:8px;min-inline-size:0}
 .item-chips>*{flex:none;max-inline-size:100%}
-.edit-chip{position:relative;display:inline-flex;align-items:center;gap:4px;max-inline-size:100%;min-block-size:32px;padding:0 12px 0 8px;border:1px solid transparent;border-radius:var(--r-tile);background:var(--bar-highest);color:var(--bar-on);font:var(--label-large);white-space:nowrap;cursor:pointer}
+.edit-chip{position:relative;display:inline-flex;align-items:center;gap:4px;max-inline-size:100%;min-block-size:32px;padding:0 12px 0 8px;border:1px solid var(--ink);border-radius:var(--r-tile);background:var(--bar);color:var(--bar-on);font:var(--label-large);white-space:nowrap;cursor:pointer}
 .edit-chip::after{content:"";position:absolute;inset:-8px 0}
-.edit-chip .ms{font-size:20px;color:var(--bar-primary)}
+.edit-chip .ms{font-size:20px;color:var(--ink-you)}
 .edit-chip .chip-label{min-inline-size:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.edit-chip.empty{background:transparent;border:1px dashed color-mix(in oklch,var(--bar-on-variant) 60%,transparent);color:var(--bar-on-variant)}
+.edit-chip.empty{background:transparent;border:1px dashed var(--ink-muted);color:var(--bar-on-variant)}
 .edit-chip.empty .ms{color:var(--bar-on-variant)}
 .edit-chip.lit{background:var(--bar-accent);color:var(--bar-on-accent)}
 .edit-chip.lit .ms{color:var(--bar-on-accent)}

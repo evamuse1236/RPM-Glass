@@ -9,14 +9,18 @@
 
 .card{
   flex:none;display:flex;flex-direction:column;gap:12px;padding:16px 20px;
-  background:var(--bar);color:var(--bar-on);border:1px solid var(--bar-outline);border-radius:var(--r-group);
-  /* The border draws the edge; a short shadow stays inside the list's 8dp of room, so it never ends in a straight cut. */
-  box-shadow:0 2px 6px rgba(0,0,0,.22);
+  position:relative;isolation:isolate;overflow-clip-margin:8px;
+  background:var(--bar);color:var(--bar-on);border:2px solid var(--ink);border-radius:var(--r-group);
+  /* A hard 4dp ink shadow: paper you can press. It stays inside the list's 8dp of room. */
+  box-shadow:var(--bar-shadow);
 }
+/* Nothing was written (a forming read, a discarded call): a still 1px dashed edge and no shadow, never boiling. */
+.card.forming .slip-shadow{display:none}
+.card.forming .slip-edge{stroke:var(--ink-muted);stroke-width:1;stroke-dasharray:4 4;animation:none}
 .card p{margin:0}
 .kicker{display:flex;align-items:center;gap:8px;font:var(--label-large);color:var(--bar-on-variant)}
 .kicker .ms{font-size:20px}
-.kicker.done .ms{color:var(--bar-success)}
+.kicker.done .ms{color:var(--ink-ok)}
 .kicker.change .ms{color:var(--bar-primary)}
 .kicker.error .ms{color:var(--bar-error)}
 .card-title{font:var(--title-medium);overflow-wrap:anywhere}
@@ -35,8 +39,8 @@
 .line-title{font:var(--body-large);overflow-wrap:anywhere}
 .line-was{font:var(--body-small);color:var(--bar-on-variant);overflow-wrap:anywhere}
 .facts{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
-.fact{display:inline-flex;align-items:center;gap:4px;min-block-size:28px;padding-inline:8px 12px;border-radius:8px;background:var(--bar-highest);color:var(--bar-on);font:var(--label-large);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.fact .ms{font-size:20px;color:var(--bar-primary)}
+.fact{display:inline-flex;align-items:center;gap:4px;min-block-size:28px;padding-inline:8px 12px;border:1px solid var(--ink);border-radius:8px;background:var(--bar);color:var(--bar-on);font:var(--label-large);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.fact .ms{font-size:20px;color:var(--ink-you)}
 .fact-must .ms{color:var(--bar-warn)}
 .fact-was{color:var(--bar-on-variant);text-decoration-color:color-mix(in oklch,var(--bar-on-variant) 70%,transparent)}
 .fact-was+.fact-now::before{content:'→ ';color:var(--bar-on-variant)}
@@ -54,7 +58,7 @@
 .suggest-chip:focus-visible{outline:2px solid var(--bar-primary);outline-offset:2px}
 @media (hover:hover) and (pointer:fine){.suggest-chip:hover{background:color-mix(in oklch,var(--bar-primary) 22%,transparent)}}
 .kept-words{display:flex;align-items:center;gap:12px;inline-size:100%;min-block-size:40px;padding:0;border:0;border-radius:8px;background:none;color:inherit;text-align:start;cursor:pointer}
-.kept-words .ms{flex:none;font-size:24px;color:var(--bar-success)}
+.kept-words .ms{flex:none;font-size:24px;color:var(--ink-ok)}
 .kept-words .words{-webkit-line-clamp:1}
 .kept-words[aria-expanded=true] .words{-webkit-line-clamp:unset}
 .kept-words:focus-visible{outline:2px solid var(--bar-primary);outline-offset:2px}
@@ -78,23 +82,25 @@
 @media (hover:hover) and (pointer:fine){.btn:hover::before{opacity:.08}}
 .btn .ms{font-size:20px;margin-inline-start:-4px}
 .btn-text{padding:0 12px}
-.btn-tonal{background:var(--bar-highest);color:var(--bar-on)}
-.btn-filled{background:var(--bar-accent);color:var(--bar-on-accent)}
+.btn-tonal{border:2px solid var(--ink);background:var(--bar);color:var(--bar-on);box-shadow:var(--ink-press)}
+.btn-tonal:active{translate:0 2px;box-shadow:none}
+.btn-filled{border:2px solid var(--ink);background:var(--bar-primary);color:var(--bar-on-primary);box-shadow:var(--ink-press)}
+.btn-filled:active{translate:0 2px;box-shadow:none}
+.btn-text{color:var(--ink-you)}
 .btn:disabled{opacity:.5;cursor:default}
 
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{
   position:relative;display:inline-flex;align-items:center;gap:8px;min-block-size:40px;padding:4px 16px;
-  border:1px solid var(--bar-outline);border-radius:var(--shape-sm);background:transparent;color:var(--bar-on);font:var(--label-large);cursor:pointer;text-align:start;overflow-wrap:anywhere;
+  border:1px solid var(--ink);border-radius:var(--shape-sm);background:var(--bar);color:var(--bar-on);font:var(--label-large);cursor:pointer;text-align:start;overflow-wrap:anywhere;
 }
 .chip::after{content:'';position:absolute;inset:-4px 0}
-.chip:active{background:color-mix(in oklch,var(--bar-on) 12%,transparent)}
-.chip .ms{font-size:20px;color:var(--bar-primary)}
+.chip:active{translate:0 2px;background:color-mix(in oklch,var(--ink-you) 16%,var(--bar))}
+.chip .ms{font-size:20px;color:var(--ink-you)}
 
 .agenda{display:grid;grid-template-columns:max-content 16px minmax(0,1fr);column-gap:8px;margin:0;padding:0;list-style:none}
 /* A schedule list: one gutter as wide as its longest time ("11:30 AM" on one line); the marker sits in its own column so wrapped words line up under the title. */
-.agenda-row{display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:baseline;padding-block:var(--s2) var(--s1);border-block-start:1px solid color-mix(in oklch,var(--bar-outline) 70%,transparent)}
-.agenda-row:first-child{border-block-start:0}
+.agenda-row{position:relative;display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:baseline;padding-block:var(--s2) var(--s1)}
 .agenda-time{display:grid;font:var(--label-medium);color:var(--bar-on);font-variant-numeric:tabular-nums;white-space:nowrap}
 /* The end, under the start like Today's gutter, a step smaller, lighter and muted, so the start leads. */
 .agenda-end{font:var(--label-small);font-weight:400;color:var(--bar-on-variant)}
@@ -119,7 +125,7 @@
 .card.answer .agenda{min-block-size:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;
   animation:inner-fade linear both;animation-timeline:scroll(self block);mask-image:linear-gradient(to bottom,#000 calc(100% - var(--inner-fade)),transparent)}
 .card.answer .agenda::-webkit-scrollbar{display:none}
-.agenda-row.done .agenda-title{color:var(--bar-on-variant);text-decoration:line-through}
+.agenda-row.done .agenda-title{position:relative;color:var(--bar-on-variant)}
 .big-number{font:var(--display-small);font-variant-numeric:tabular-nums}
 
 .view{max-block-size:100%;min-block-size:0;overflow-y:auto;overscroll-behavior:contain;padding-block-start:8px}
@@ -127,8 +133,7 @@
 .view-head h2{margin:0;font:var(--title-medium)}
 .icon-btn{position:relative;flex:none;inline-size:48px;block-size:48px;border:0;border-radius:50%;background:transparent;color:var(--bar-on);display:grid;place-items:center;cursor:pointer}
 .icon-btn:active{background:color-mix(in oklch,var(--bar-on) 12%,transparent)}
-.history-row{display:flex;flex-direction:column;gap:4px;padding-block:12px;border-block-start:1px solid color-mix(in oklch,var(--bar-outline) 70%,transparent)}
-.history-row:first-of-type{border-block-start:0}
+.history-row{position:relative;display:flex;flex-direction:column;gap:4px;padding-block:12px}
 .history-row .card-actions{justify-content:flex-start;margin:0 -12px}
 .record{display:flex;align-items:center;gap:8px;padding-block:8px}
 .record-text{flex:1;min-inline-size:0;overflow-wrap:anywhere}
@@ -150,19 +155,19 @@
 
 /* "Which one?": every chip leads with what choosing does (delete, done); the first, which a right swipe picks, has a
    primary outline and a filled icon. The card slides over a reveal that names it (task-swipe.mjs). */
-.chip-first{border-color:var(--bar-primary)}
+.chip-first{border:2px solid var(--ink-you);box-shadow:var(--ink-press)}
 .chip-first .ms{font-variation-settings:'FILL' 1}
 .question.swipe-task{position:relative;isolation:isolate;touch-action:pan-y;overflow:clip}
 .question.swipe-task > :not(.swipe-reveal){translate:var(--swipe-offset,0) 0}
 .question.swipe-task[data-swipe]{background:transparent;border-color:transparent;box-shadow:none}
 .question.swipe-task[data-swipe]::before{
-  content:'';position:absolute;inset:-1px;z-index:-1;border:1px solid var(--bar-outline);border-radius:inherit;background:var(--bar);translate:var(--swipe-offset,0) 0;
+  content:'';position:absolute;inset:-2px;z-index:-1;border:2px solid var(--ink);border-radius:inherit;background:var(--bar);translate:var(--swipe-offset,0) 0;
 }
 .question .swipe-reveal{
   position:absolute;inset:-1px;z-index:-2;display:flex;align-items:center;gap:8px;padding-inline:20px;border-radius:inherit;
-  background:color-mix(in oklch,var(--bar-accent) 55%,var(--bar));color:var(--bar-on-accent);font:var(--label-large);
+  background:var(--bar-high);color:var(--ink-you);font:var(--label-large);
 }
-.question[data-armed=true] .swipe-reveal{background:var(--bar-accent)}
+.question[data-armed=true] .swipe-reveal{background:var(--bar-accent);color:var(--bar-on-accent)}
 .question .swipe-reveal .ms{font-size:24px}
 .question[data-armed=true] .swipe-reveal .ms{scale:1.15}
 .question .swipe-word{min-inline-size:0;overflow-wrap:anywhere}
@@ -205,10 +210,13 @@
 .voice-fold{flex:none;display:grid;grid-template-rows:0fr}
 .voice-fold.open{grid-template-rows:1fr}
 .voice-fold-inner{min-block-size:0;overflow:clip}
-.voice-lead{margin:0;padding:var(--s4) var(--s5) var(--s2);font:var(--body-medium);color:var(--bar-on);overflow-wrap:break-word;text-wrap:pretty;opacity:0;filter:blur(4px)}
-.voice-fold.open .voice-lead{opacity:1;filter:none}
+.voice-lead{margin:0;padding:var(--s4) var(--s5) var(--s2);font:var(--body-medium);color:var(--bar-on);overflow-wrap:break-word;text-wrap:pretty;opacity:0}
+.voice-fold.open .voice-lead{opacity:1}
+/* Your newest word carries a 2px your-line underline, so the words read as written as you speak. */
+.voice-fold.open .voice-lead .w:last-child{text-decoration:underline 2px var(--ink-you);text-underline-offset:4px}
 /* One rhythm: the transcript's descender space plus 4dp of table edge matches the visible gap between two rows. */
-.voice-fold:has(+.voice-table:not(:empty)) .voice-lead{padding-block-end:0}
+.voice-fold:has(+.voice-table:not(:empty)) .voice-lead{padding-block-end:var(--s1)}
+.voice-table{position:relative}
 .voice-fold.open+.voice-table{padding-block-start:var(--s1)}
 .voice-lead .w{display:inline}
 @property --inner-fade{syntax:"<length>";inherits:false;initial-value:0px}
@@ -224,34 +232,53 @@
 .voice-item{position:relative;display:grid;align-items:center;inline-size:100%;min-block-size:var(--touch);margin:0;padding:var(--s2) var(--s3);border:0;
   border-radius:var(--r-control);background:transparent;color:var(--bar-on);font:inherit;text-align:start}
 button.voice-item{cursor:pointer}
-button.voice-item:active{background:var(--bar-highest)}
+button.voice-item:active{background:var(--bar-high)}
 button.voice-item:focus-visible{outline:2px solid var(--bar-primary);outline-offset:-2px}
-.voice-item.flash{animation:row-flash calc(var(--dur-medium2) * 2) var(--ease-standard) both}
+.voice-item.flash .voice-title{background:linear-gradient(color-mix(in oklch,var(--ink-you) 22%,transparent),color-mix(in oklch,var(--ink-you) 22%,transparent)) no-repeat 0 50%/100% 100%;animation:row-highlight calc(var(--dur-medium2) * 2) var(--ease-emphasized) both}
 /* A row is a title and one subtitle line, kept even when empty so rows sit level: when, then the note ("Tomorrow, 10 AM · Inbox"). */
 .voice-lane{display:grid;grid-template-columns:calc(20px + var(--s3)) auto minmax(0,1fr);grid-template-areas:"glyph title title" "glyph when note";grid-template-rows:auto 16px;align-items:center}
 .voice-lane>.voice-when,.voice-lane>.voice-what>.voice-note{align-self:stretch;min-block-size:0;overflow:clip}
-.voice-glyph{grid-area:glyph;display:grid;place-items:center start;color:var(--bar-primary)}
+.voice-glyph{grid-area:glyph;display:grid;place-items:center start;color:var(--ink-you)}
 .voice-glyph .ms{font-size:20px}
 .voice-what{display:contents}
 .voice-lane .cell{display:grid;min-inline-size:0}
 .voice-lane .v{grid-area:1/1;min-inline-size:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.voice-title{grid-area:title;font:var(--title-small)}
+.voice-title{position:relative;grid-area:title;font:var(--title-small);justify-self:start;max-inline-size:100%}
 .voice-note{grid-area:note;font:var(--body-small);color:var(--bar-on-variant)}
 .voice-when{grid-area:when;display:flex;align-items:center;gap:var(--s1);min-inline-size:0;font:var(--body-small);font-variant-numeric:tabular-nums;color:var(--bar-on-variant)}
 .voice-lane:has(.voice-note:not([hidden])) .voice-when:has(.cell:not([data-v=""]))::after{content:'·';margin-inline-end:var(--s1)}
 .voice-lane:has(.voice-when .cell[data-v=""]) .voice-note{grid-column:2/4}
-.voice-alarm{font-size:16px;color:var(--bar-primary)}
+.voice-alarm{font-size:16px;color:var(--ink-you)}
 .voice-note[hidden],.voice-alarm[hidden]{display:none}
-.voice-row.gone .voice-title .v{text-decoration:line-through;text-decoration-thickness:1px;color:var(--bar-on-variant)}
+.voice-row.gone .voice-title .v{color:var(--bar-on-variant)}
 .voice-row.gone .voice-glyph{color:var(--bar-on-variant)}
 @media (prefers-reduced-motion:no-preference){
   .voice-fold{transition:grid-template-rows var(--dur-medium2) var(--ease-emphasized)}
-  .voice-lead{transition:opacity var(--dur-short4) var(--ease-standard),filter var(--dur-short4) var(--ease-standard)}
-  .voice-lead .w{animation:word-in calc(var(--dur-medium2) * 2) var(--ease-emphasized) both}
+  .voice-lead{transition:opacity var(--dur-short3) var(--ease-standard)}
+  .voice-lead .w{animation:word-in 120ms var(--ease-standard) both}
   .voice-row{transition:grid-template-rows var(--dur-medium1) var(--ease-emphasized-decelerate)}
   .voice-row-clip{transition:opacity var(--dur-medium1) var(--ease-emphasized-decelerate)}
   button.voice-item{transition:background-color var(--dur-short3) var(--ease-standard)}
 }
-@keyframes word-in{from{opacity:0;filter:blur(6px)}}
-@keyframes row-flash{from{background:color-mix(in oklch,var(--bar-accent) 60%,transparent)}}
+@keyframes word-in{from{opacity:0}}
+@keyframes row-highlight{from{background-size:0% 100%}40%{background-size:100% 100%}70%{background-size:100% 100%}to{background-size:100% 0%}}
 :root[data-reduce-motion=true] :is(.voice-fold,.voice-lead,.voice-lead .w,.voice-row,.voice-row-clip,.voice-item){animation:none;transition:none}
+
+/* Hand marks (capture-slips.mjs): each is one of three fixed wavy strokes, drawn once and then still. */
+.ink-rule{position:absolute;inset-inline:0;inset-block-start:0;inline-size:100%;block-size:8px;translate:0 -4px;overflow:visible;pointer-events:none}
+.ink-rule path{fill:none;stroke:var(--ink-muted);stroke-width:1;stroke-linecap:round;opacity:.7;vector-effect:non-scaling-stroke}
+.voice-table>.ink-rule{inset-inline:var(--s5);inline-size:calc(100% - 40px)}
+.chip-item{position:relative}
+.chip-item>.ink-rule{translate:0 -10px}
+.ink-strike{position:absolute;inset-inline-start:-2px;inset-block-start:calc(50% - 4px);inline-size:calc(100% + 4px);block-size:8px;overflow:visible;pointer-events:none}
+.ink-strike path{fill:none;stroke:var(--ink);stroke-width:3;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.card.undone>.words{position:relative;justify-self:start}
+.ink-tick{flex:none;inline-size:24px;block-size:24px;overflow:visible}
+.ink-tick path{fill:none;stroke:var(--ink-ok);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.receipt>.kicker:has(>.ink-tick)>.ms,.kept-words:has(>.ink-tick)>.ms{display:none}
+@media (prefers-reduced-motion:no-preference){
+  .ink-strike path,.ink-tick path{stroke-dasharray:1 1;animation:ink-draw var(--dur-medium1) var(--ease-emphasized) both}
+  .ink-tick{animation:tick-tip var(--dur-medium2) var(--ease-spring) both}
+}
+@keyframes tick-tip{from{scale:.8}}
+:root[data-reduce-motion=true] :is(.ink-strike path,.ink-tick path,.ink-tick){animation:none;stroke-dasharray:none}

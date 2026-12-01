@@ -1,6 +1,6 @@
 # Capture result card with editable chips (2026-10-21)
 
-The card is a receipt that is also the editor. Nothing opens over it: a chip tap unfolds one row of choices under that item, a choice saves and folds it back. Capture stays dark in both themes (DESIGN.md), so every token below is a `--bar-*` token.
+The card is a receipt that is also the editor. Nothing opens over it: a chip tap unfolds one row of choices under that item, a choice saves and folds it back. Capture follows the phone theme (Scribble) in both themes (DESIGN.md), so every token below is a `--bar-*` token.
 
 Width at 384dp: card 352 outer, 310 inner (`padding 16px 20px`, 1px border). The 32dp glyph circle (`.line-glyph`) is dropped on this card; the kind icon moves into the title row.
 

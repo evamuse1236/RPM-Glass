@@ -19,10 +19,13 @@ function compound(part){
 }
 /** A selector list with descendant and child combinators: `.a .b, ul > li`. */
 function matcher(selector){
- const alternatives=selector.split(',').map(s=>s.trim().replace(/\s*>\s*/g,' > ').split(/\s+/));
+ const alternatives=selector.split(',').map(s=>s.trim().replace(/\s*([>+~])\s*/g,' $1 ').split(/\s+/));
+ const before=node=>{const kids=node.parentNode?.children??[];return kids.slice(0,kids.indexOf(node));};
  const chainMatches=(parts,node)=>{
   if(!compound(parts.at(-1))(node))return false;
   if(parts.length===1)return true;
+  if(parts.at(-2)==='+'){const prev=before(node).at(-1);return !!prev&&chainMatches(parts.slice(0,-2),prev);}
+  if(parts.at(-2)==='~')return before(node).some(prev=>chainMatches(parts.slice(0,-2),prev));
   const child=parts.at(-2)==='>',rest=parts.slice(0,child?-2:-1);
   if(child)return !!node.parentNode&&chainMatches(rest,node.parentNode);
   for(let p=node.parentNode;p;p=p.parentNode)if(chainMatches(rest,p))return true;
@@ -92,6 +95,7 @@ export class FakeElement{
   for(let n=this;n;n=n.parentNode)(n.listeners.get(type)??[]).forEach(fn=>fn.call(n,event));
   return event;
  }
+ dispatchEvent(event){this.dispatch(event.type);return true;}
  click(){return this.dispatch('click');}
  focus(){FakeElement.focused=this;}
 }
