@@ -1,5 +1,8 @@
 # Backlog
 
+## 2026-12-02 · Scribble pieces not built in the first pass
+The Scribble Capture build (feat/capture-scribble) left four parts of Fable's plan out: the question box's orange start-edge stroke, the sorting card's travelling loop-the-loop progress line, the "Which one?" right-swipe arrow that draws along the card and closes into a tick, and the typing field's ink underline that bumps at the caret. Why: each is a visual extra on top of the asks he named; the main asks (voice-first bar, More at the left, ink cards, fold-to-tick, elastic snap) shipped first. Open question: does he want them after he has used the bar on the phone?
+
 ## 2026-10-20 · One-step phone install (`rpmctl phone-install`)
 Phone installs ran as hand-typed adb chains. A data backup silently came out empty and the install went ahead, and wireless adb hung while it still listed the phone. The command would wrap each adb call in a timeout, refuse when the backup is empty, refuse a lower version or another signing key, and check version and data counts after. Open question: should it also send the APK through Juno?
 
