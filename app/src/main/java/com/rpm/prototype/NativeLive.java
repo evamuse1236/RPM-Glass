@@ -41,7 +41,7 @@ final class NativeLive {
         if(!VoiceToken.claim(now))throw new IllegalStateException(STARTING);
         String first=new JSONObject().put("setup",setup).toString();
         Request request=new Request.Builder().url(endpoint).header("x-goog-api-key",key).build();
-        sockets.put(id,ModelHttpClient.socket(request,new Listener(id,first)));
+        sockets.put(id,LiveHttp.socket(request,new Listener(id,first)));
         return new JSONObject();
     }
 

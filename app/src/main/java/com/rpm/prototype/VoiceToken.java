@@ -62,6 +62,6 @@ final class VoiceToken {
 
     /** Opens TLS to Gemini on a background thread. Sends no key and does not count as a session. */
     static void warm(){warm(ORIGIN);}
-    static java.util.concurrent.CompletableFuture<Void> warm(String endpoint){return ModelHttpClient.warmSocket(endpoint);}
+    static java.util.concurrent.CompletableFuture<Void> warm(String endpoint){return LiveHttp.warm(endpoint);}
 
 }
