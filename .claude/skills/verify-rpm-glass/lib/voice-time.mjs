@@ -40,7 +40,8 @@ export function parseVoiceTimeArgs(argv, {fixtureIds = FIXTURE_ORDER, emulator =
   const store = !emulator ? null : argv.store === undefined || argv.store === true ? 'seed' : String(argv.store);
   const session = argv.session === undefined ? null : String(argv.session);
   if (session !== null && !SESSION_CLIPS[session]) throw new UserError(`Unknown voice session "${session}".`, `One of: ${Object.keys(SESSION_CLIPS).join(', ')}.`);
-  return {runs, fixture, human, warm, store, session, emulator, percentiles: argv.runs !== undefined, ...(clips ? {clips} : {})};
+  const preopen = argv.preopen === true || argv.preopen === 'true';
+  return {runs, fixture, human, warm, preopen, store, session, emulator, percentiles: argv.runs !== undefined, ...(clips ? {clips} : {})};
 }
 
 /** `--clip a.wav,b.wav` as a list of paths; the flag needs at least one. */
@@ -233,7 +234,7 @@ export async function oneSessionRun({plan, clips, io, index}) {
   const device = await io.describeDevice();
   const run = {
     runId: io.runId?.(clips[0], index) ?? `voice-session-${clips.map(c => c.id).join('+')}-${index}-${t0}`,
-    session: plan.session ?? 'one', warm: !!plan.warm, fixtures: clips.map(c => c.id),
+    session: plan.session ?? 'one', warm: !!plan.warm, preopen: !!plan.preopen, fixtures: clips.map(c => c.id),
     buildHash: device.buildHash ?? null, device: device.device ?? null,
     marks, listening: delta(marks.T4, marks.T0), shown: delta(marks.Tlisten ?? marks.T4, marks.T0), requests, receipts, problems,
     logErrors: await io.countLogErrors(),

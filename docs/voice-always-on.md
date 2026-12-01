@@ -18,6 +18,8 @@ Reviews: Grok (code) and Terra (Live API docs), 2026-10-31; their points are fol
    `goAway` still shows "Getting ready" and chimes at its `setupComplete`.
    The token and socket start at the same time as the mic setup; a mic that fails ends the session and closes the
    socket. The 20 s quiet timer starts only once the mic is wired.
+   Capture opened from the launcher or planner pre-opens the session with no uplink until the tap (`docs/voice-mode.md`,
+   "Capture pre-opens the session"); the tap adopts it, so Gemini is usually ready before the mic.
    Since 2026-12-01 there is no token on the phone: Java opens the Live socket (`NativeLive`, see `docs/voice-mode.md`),
    so the tap skips the mint round trip. A reconnect opens a new native socket after `VoiceToken.GAP_MS`.
    Cold start: the widget's `rpmStartVoice` waits for Capture's data (or a running turn) and `render()` starts it, with

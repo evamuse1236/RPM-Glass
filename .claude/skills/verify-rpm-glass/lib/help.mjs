@@ -151,6 +151,7 @@ open Live session, waits for its receipt, then taps the Hang up orb. Per request
 clip (speechEnd#n) to the first tool call (T7#n), the change on screen (Trow#n), the receipt (T8#n) and the first
 spoken audio (T9#n), plus tap to Listening shown (Tlisten: the first mic frame) and tap to Gemini listening (T4).
 --session two plays time, then two-tasks after the first receipt, in the same session.
+--preopen opens Capture from the launcher (so it pre-opens the Live session), waits 3 s, then taps voice; tap is T0.
 --clip plays your own WAV files in order in one open session (paths absolute or relative to the repo), for phrases with no
 fixture. Each must be 16 kHz mono 16-bit PCM; other formats are refused. A sibling <name>.json (like fixtures/voice) gives the
 expected save; without it the clip is unlabelled and nothing is compared. A request ends at its receipt (T8) or, with no

@@ -41,7 +41,7 @@ test('the phone opens Gemini Live only in Java, with the setup checked before th
   assert.match(java('CompanionActivity'), /case "micSettings":case "telegram":result=voice\.invoke\(action,p\)/);
   assert.match(java('CompanionVoice'), /case "telegram":return TelegramBridge\.call\(p,BuildConfig\.TELEGRAM_BRIDGE\);/);
   const page = read('android-companion/capture-voice.mjs');
-  assert.match(page, /live:openLive/, 'phone voice uses the native socket');
+  assert.match(page, /openLive\?\?=nativeLive\(/, 'phone voice uses the native socket');
   assert.doesNotMatch(page, /voiceToken/);
 });
 
@@ -103,4 +103,13 @@ test('a widget voice tap that waits expires after 5 s and when Capture is hidden
   assert.match(capture, /VOICE_WAIT_MS=5000/);
   assert.match(capture, /Date\.now\(\)-voiceWaiting>VOICE_WAIT_MS/);
   assert.match(capture, /visibilityState==='hidden'\)voiceWaiting=0/);
+});
+
+test('Capture pre-opens a Live session only when opened to talk, never from the typing bar', () => {
+  const activity = java('CompanionActivity');
+  assert.match(activity, /static String arrival\(String action\)\{return "com\.rpm\.widget\.capture"\.equals\(action\)\?"type":"open";\}/);
+  assert.match(activity, /window\.rpmCaptureArrived/);
+  const capture = read('android-companion/capture-app.mjs');
+  assert.match(capture, /if\(arrival!=='open'\|\|!s\.state\|\|!platform\.hasGeminiKey\?\.\(\)\)return;/);
+  assert.match(capture, /voiceMode\.captureOpened\(\)/);
 });

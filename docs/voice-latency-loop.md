@@ -38,8 +38,15 @@ is the mint round trip (`Ttoken0` to `Ttoken1`), "Open" is tap to socket open.
 | after (fixes 1-3, 9d57fb5) | cold | 0.81 s, 0.82 s | 0.47 s, 0.50 s | 1.79 s, 1.82 s | 3.20 s, 3.50 s |
 | after (9d57fb5) | warm | 0.42 s | 0.01 s (cached) | 0.67 s | 2.50 s |
 | after (with review fixes, bae3677) | warm | 0.23 s, 0.44 s, 0.46 s, 0.52 s | 0.01 s, 0.01 s, 0.01 s, 0.02 s | 0.77 s, 0.88 s, 1.03 s, 1.66 s | 2.34 s, 2.59 s, 3.25 s, 3.64 s |
+| fix 5: native Live socket (a571151) | warm | 0.23 s, 0.28 s, 0.54 s | none (no token) | 0.39 s, 0.44 s, 0.44 s | 1.03 s, 1.22 s, 1.37 s |
+| fix 5 (a571151) | cold | 0.87 s, 1.04 s | none | 1.15 s, 1.29 s | 1.75 s, 1.91 s |
+| fix 6: pre-open, Capture open 3 s first (`--preopen`) | open | 0.05 s, 0.06 s, 0.06 s, 0.07 s, 0.08 s | none | before the tap | 0.01-0.02 s after the tap (replayed); really ready 2.12 s, 2.18 s, 2.51 s before it (`Tpreready`) |
 
-Medians: warm Listening shown 2.97 s to 0.45 s; cold 3.74 s to 0.82 s. T4 warm 2.97 s to 2.92 s, cold 3.74 s to
+Medians after all six fixes: Listening shown 2.97 s to 0.28 s warm, 3.74 s to 0.96 s cold (widget mic, no pre-open),
+and 0.06 s when Capture was open first; Gemini ready (T4) 2.97 s to 1.22 s warm, 3.74 s to 1.83 s cold, and before the
+tap with pre-open. Fix 5's native socket also cut socket open to setupComplete from 1.5-2 s to 0.6-0.9 s (direct
+v1beta `BidiGenerateContent` with the key, against the old `BidiGenerateContentConstrained` with a token; why is a
+guess). Earlier medians, fixes 1-4 only: warm Listening shown 2.97 s to 0.45 s; cold 3.74 s to 0.82 s. T4 warm 2.97 s to 2.92 s, cold 3.74 s to
 3.35 s: the cached token and the parallel connect take about 0.4-0.5 s off socket open, but Gemini then needs 1.5-2 s
 from socket open to `setupComplete` (the ~18 KB setup), which this branch does not change. Cold "Token" stays 0.5 s:
 the tap arrives before Capture's own background mint can finish (inferred).

@@ -6,7 +6,7 @@ import {editPlan} from './planner-state.mjs';
 import {startVoice,pcm16,QUEUE_MAX_BYTES,NOT_HEARD} from './voice-client.mjs';
 import {createRamble} from './voice-turn.mjs';
 import {liveSetup,OPEN_LINE_DETECTION} from './voice-tools.mjs';
-import {createVoiceMode,MISSED} from './capture-voice.mjs';
+import {createVoiceMode,MISSED,MAX_PREOPEN_MS} from './capture-voice.mjs';
 import {voiceRows} from './capture-voice-rows.mjs';
 import {intentViewFromData} from './intent-service.mjs';
 
@@ -408,4 +408,66 @@ test('Gemini ready before the first mic frame still says Getting ready', async (
  f.speak(0.2);
  assert.equal(phases.at(-1),'listening');
  await session.hangUp();await session.done;
+});
+
+function preMode(f,platform,{limits={},doc=null,preopenMs}={}){
+ const opened=[];
+ const live=setup=>{opened.push(setup);return f.live(setup);};
+ const mode=createVoiceMode({platform,conversationId:()=>'c-1',onChange(){},afterSave(){},now:()=>NOW,timeZone:TZ,doc,win:{},sound(){},openLive:live,
+  ...(preopenMs?{preopenMs}:{}),start:opts=>startVoice({...opts,...f.options,limits:{connectMs:1000,quietMs:5000,gapMs:5,...limits}})});
+ return {mode,opened};
+}
+
+test('Capture pre-opens the session with no uplink, and the tap adopts it already ready', async () => {
+ const f=fakes(),platform=phone(day());
+ const {mode,opened}=preMode(f,platform);
+ mode.preopen();
+ await ticks();
+ assert.equal(opened.length,1,'the session opens when Capture opens');
+ assert.deepEqual(f.log.setups[0],opened[0],'Java got the setup');
+ assert.equal(f.socket().sent.length,0,'no audio and nothing else goes up before the tap');
+ assert.equal(mode.active(),false,'no call is shown');
+ const ended=mode.begin();
+ await ticks();
+ assert.equal(f.log.sockets.length,1,'the tap uses the pre-opened session');
+ assert.equal(mode.live.phase,'connecting','Getting ready until the first mic frame');
+ f.speak(0.2);
+ assert.equal(mode.live.phase,'listening');
+ assert.equal(f.socket().audio.length,1,'audio goes straight out: the session was already ready');
+ await mode.hangUp();await ended;
+ mode.preopen();await ticks();
+ assert.equal(opened.length,1,'no second pre-open until Capture opens again');
+ mode.captureOpened();mode.preopen();await ticks();
+ assert.equal(opened.length,2);
+});
+
+test('a pre-opened session closes after 20 s with no tap, and when Capture is hidden', async () => {
+ const f=fakes(),platform=phone(day());
+ const {mode}=preMode(f,platform,{preopenMs:30});
+ mode.preopen();await ticks();
+ const first=f.socket();
+ await wait(60);
+ assert.equal(first.readyState,3,'closed with no tap');
+ const listeners={},doc={visibilityState:'visible',addEventListener:(type,fn)=>{listeners[type]=fn;}};
+ const g=fakes(),hidden=preMode(g,phone(day()),{doc});
+ hidden.mode.preopen();await ticks();
+ doc.visibilityState='hidden';listeners.visibilitychange();
+ assert.equal(g.socket().readyState,3,'closed when Capture is hidden');
+ hidden.mode.preopen();await ticks();
+ assert.equal(g.log.sockets.length,1,'and not opened again while it stays the same Capture');
+ assert.equal(MAX_PREOPEN_MS,20000);
+});
+
+test('a plan change after the pre-open gives the tap a fresh session with the new plan', async () => {
+ const f=fakes(),platform=phone(day());
+ const {mode,opened}=preMode(f,platform);
+ mode.preopen();await ticks();
+ const stale=f.socket();
+ editPlan(platform.store,{type:'saveTask',fields:{title:'Pay rent'}},NOW);
+ const ended=mode.begin();
+ await ticks();
+ assert.equal(stale.readyState,3,'the stale session is closed');
+ assert.equal(opened.length,2);
+ assert.match(opened[1].systemInstruction.parts[0].text,/Pay rent/);
+ await mode.hangUp();await ended;
 });

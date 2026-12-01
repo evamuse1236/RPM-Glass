@@ -289,6 +289,12 @@ export function mountCapture(platform){
  if(window.rpmPendingVoice){delete window.rpmPendingVoice;window.rpmStartVoice();}
  window.addEventListener('rpm-calendar-ready',()=>{if(s.state&&!s.busy&&s.view==='chat'&&content.querySelector('.answer'))render();});
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')voiceWaiting=0;});
+ // Opened from the launcher or the planner (not the widget's Capture bar, which is for typing): open the Live session
+ // now, so Gemini is ready by the voice tap. capture-voice closes it after 20 s with no tap or when Capture hides.
+ let arrival=null;
+ const preopenVoice=()=>{if(arrival!=='open'||!s.state||!platform.hasGeminiKey?.())return;arrival=null;voiceMode.preopen().catch(()=>{});};
+ window.rpmCaptureArrived=kind=>{arrival=kind;voiceMode.captureOpened();preopenVoice();};
+ if(window.rpmPendingArrival){window.rpmCaptureArrived(window.rpmPendingArrival);delete window.rpmPendingArrival;}
  window.rpmHandleBack=()=>{
   if(sheet.close())return true;
   if(chips.closeTray())return true;
@@ -310,6 +316,7 @@ export function mountCapture(platform){
   if(!r.ok)throw new Error('state');
   s.state=await r.json();
   render();
+  preopenVoice();
   if(!content.querySelector('.open,.confirm'))message.focus({preventScroll:true});
  }).catch(()=>status('Capture could not open your saved data. Close and open it again.',true));
  return {render,turn};
