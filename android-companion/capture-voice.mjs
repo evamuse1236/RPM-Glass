@@ -2,6 +2,7 @@ import {startVoice} from './voice-client.mjs';
 import {liveSetup} from './voice-tools.mjs';
 import {telegramLink} from './voice-telegram.mjs';
 import {voiceChoice} from './voice-choice.mjs';
+import {createTokenCache} from './voice-token-cache.mjs';
 import {applyRamble,undoRamble,rambleTrace} from './voice-turn.mjs';
 import {el,button} from './capture-dom.mjs';
 import {card,kicker,actionsRow} from './capture-cards.mjs';
@@ -50,7 +51,10 @@ export function createVoiceMode({platform,conversationId,onChange,afterSave,onLe
  const TELEGRAM_WAIT_MS=1500;
  const telegramChecked=Promise.race([telegramKnown.then(()=>{}),new Promise(r=>setTimeout(r,TELEGRAM_WAIT_MS))]);
  const changed=()=>{const key=JSON.stringify([live,failure,saved.length,[...liveRows],heard,moment.n]);if(key===shown)return;shown=key;onChange();};
- const token=async setup=>{const reply=await platform.action('voiceToken',{setup});if(reply?.missingKey)throw new Error(NO_KEY);return reply;};
+ const mint=async setup=>{const reply=await platform.action('voiceToken',{setup});if(reply?.missingKey)throw new Error(NO_KEY);return reply;};
+ const tokens=createTokenCache({mint,clock:()=>now().getTime()});
+ const setupAt=at=>liveSetup(new Date(at),timeZone,{data:platform.voiceData(),continuous:true,telegram:withTelegram,...voiceChoice()});
+ const token=setup=>tokens.take(setupAt,setup);
  const stop=()=>session?.stop();
  const hangUp=()=>session?.hangUp?.()??session?.stop();
  const kindOf=result=>{
@@ -96,7 +100,7 @@ export function createVoiceMode({platform,conversationId,onChange,afterSave,onLe
    await telegramChecked;
    if(doc?.visibilityState==='hidden'){live=null;calling=false;changed();return;}
    session=(win?.__rpmVoiceStart??start)({continuous:true,telegram,data:()=>platform.voiceData(),timeZone,now,workletUrl:'/voice-mic-worklet.js',token,onLevel,onRequest:saveRequest,
-    setup:()=>liveSetup(now(),timeZone,{data:platform.voiceData(),continuous:true,telegram:withTelegram,...voiceChoice()}),onChange:hear});
+    setup:()=>setupAt(now().getTime()),onChange:hear});
    const result=await session.done;
    session=null;live=null;
    if(result.code==='no-mic'){
@@ -108,6 +112,14 @@ export function createVoiceMode({platform,conversationId,onChange,afterSave,onLe
    }
    changed();
   }catch(error){session=null;live=null;failure={phase:'failed',error:userMessage(error)};changed();}
+ }
+
+ /** Mints one Live token in the background so the next tap skips that round trip; the call uses it only if its setup still matches. */
+ async function prefetch(){
+  if(session||active())return;
+  await telegramChecked;
+  if(session||active()||doc?.visibilityState==='hidden')return;
+  tokens.prefetch(setupAt);
  }
 
  /** One Undo per ramble: it reverts the batch through the same save path, or returns why it cannot. */
@@ -133,7 +145,7 @@ export function createVoiceMode({platform,conversationId,onChange,afterSave,onLe
  if(typeof doc?.addEventListener==='function')doc.addEventListener('visibilitychange',()=>{if(doc.visibilityState==='hidden')hangUp();});
  if(win)win.rpmVoiceBackground=hangUp;
  return {
-  begin,stop,hangUp,undo,active,
+  begin,stop,hangUp,undo,active,prefetch,
   get live(){return live;},
   /** Why the last call ended badly ({phase:'failed'|'no-mic'}), or null. */
   get failure(){return failure;},

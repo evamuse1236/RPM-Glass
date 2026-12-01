@@ -151,7 +151,8 @@ function startRamble({data,timeZone,setup,token,telegram=null,onChange=()=>{},on
  * the speaker plays. The token and socket start with the mic, and a mic that fails ends the session and closes the
  * socket. Listening shows and the chime plays at the first mic frame; audio queues (at most
  * `QUEUE_MAX_BYTES`) until `setupComplete`, and a failure before then says the words were not heard. `goAway` or a dropped socket saves the request in progress, waits `gapMs` and opens a new
- * session from `setup()`. `stop()` cuts RPM's speech, or hangs up when it is quiet.
+ * session from `setup()`. `token(setup)` may return the setup its token locks (a token minted ahead), and that one is
+ * sent. `stop()` cuts RPM's speech, or hangs up when it is quiet.
  */
 function startOpenLine({data,timeZone,setup,token,telegram=null,onChange=()=>{},onLevel=()=>{},onRequest=async()=>{},workletUrl,now=()=>new Date(),
  media=globalThis.navigator?.mediaDevices,AudioContextImpl=globalThis.AudioContext,AudioWorkletNodeImpl=globalThis.AudioWorkletNode,WebSocketImpl=globalThis.WebSocket,limits=VOICE_LIMITS}){
@@ -249,9 +250,9 @@ function startOpenLine({data,timeZone,setup,token,telegram=null,onChange=()=>{},
   const access=await token(locked);
   voiceMark('Ttoken1');
   if(closing)return;
-  const ws=new WebSocketImpl(`${access.url}?access_token=${encodeURIComponent(access.token)}`);
+  const ws=new WebSocketImpl(`${access.url}?access_token=${encodeURIComponent(access.token)}`),sent=access.setup??locked;
   socket=ws;
-  ws.onopen=()=>{voiceMark('Topen');ws.send(JSON.stringify({setup:locked}));};
+  ws.onopen=()=>{voiceMark('Topen');ws.send(JSON.stringify({setup:sent}));};
   ws.onmessage=async e=>{
    if(socket!==ws)return;
    try{const m=JSON.parse(typeof e.data==='string'?e.data:await e.data.text());if(m.setupComplete){const wait=beforeStage('T4');if(wait)await wait;}if(socket===ws)receive(m);}

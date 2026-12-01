@@ -397,3 +397,34 @@ test('the token and socket start with the mic, and a mic that fails closes the s
  assert.equal(g.log.started,1,'one chime');
  await ok.session.hangUp();await ok.session.done;
 });
+
+test('Capture mints one token ahead of the tap and the call uses it with the setup it locks', async () => {
+ const f=fakes(),platform=phone(day()),minted=[];
+ platform.action=async(name,payload)=>{if(name!=='voiceToken')return null;minted.push(payload.setup);return {token:`t${minted.length}`,url:'wss://live'};};
+ const mode=createVoiceMode({platform,conversationId:()=>'c-1',onChange(){},afterSave(){},now:()=>NOW,timeZone:TZ,doc:null,win:{},sound(){},
+  start:opts=>startVoice({...opts,...f.options,token:opts.token,limits:{connectMs:1000,quietMs:5000,gapMs:5}})});
+ await mode.prefetch();
+ await ticks();
+ assert.equal(minted.length,1,'minted in the background');
+ const ended=mode.begin();
+ await ticks();
+ assert.equal(minted.length,1,'the tap mints nothing new');
+ assert.deepEqual(f.log.setups[0],minted[0],'the socket sends the setup its token locks');
+ assert.match(f.socket().url,/access_token=t1/);
+ await mode.hangUp();await ended;
+});
+
+test('a plan change after the background mint gives the call a fresh token for the new plan', async () => {
+ const f=fakes(),platform=phone(day()),minted=[];
+ platform.action=async(name,payload)=>{if(name!=='voiceToken')return null;minted.push(payload.setup);return {token:`t${minted.length}`,url:'wss://live'};};
+ const mode=createVoiceMode({platform,conversationId:()=>'c-1',onChange(){},afterSave(){},now:()=>NOW,timeZone:TZ,doc:null,win:{},sound(){},
+  start:opts=>startVoice({...opts,...f.options,token:opts.token,limits:{connectMs:5000,quietMs:5000,gapMs:5}})});
+ await mode.prefetch();await ticks();
+ editPlan(platform.store,{type:'saveTask',fields:{title:'Pay rent'}},NOW);
+ const ended=mode.begin();
+ await wait(3100);await ticks();
+ assert.equal(minted.length,2);
+ assert.match(minted[1].systemInstruction.parts[0].text,/Pay rent/);
+ assert.deepEqual(f.log.setups[0],minted[1]);
+ await mode.hangUp();await ended;
+});

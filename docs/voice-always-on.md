@@ -18,6 +18,10 @@ Reviews: Grok (code) and Terra (Live API docs), 2026-10-31; their points are fol
    `goAway` still shows "Getting ready" and chimes at its `setupComplete`.
    The token and socket start at the same time as the mic setup; a mic that fails ends the session and closes the
    socket. The 20 s quiet timer starts only once the mic is wired.
+   Capture mints one token in the background once it has loaded (and again when it comes back into view) if a Gemini
+   key exists (`voice-token-cache.mjs`). The tap uses it when it is under 45 s old and the setup built for its mint
+   time is unchanged (plan, voice, persona, Telegram), and the socket sends the setup that token locks. Otherwise the
+   tap mints a fresh one after `VoiceToken.GAP_MS`. A token is used once; a reconnect always mints a new one.
 2. No Stop. Automatic activity detection ends each user utterance:
    `realtimeInputConfig.automaticActivityDetection = {disabled: false, endOfSpeechSensitivity: 'END_SENSITIVITY_HIGH',
    silenceDurationMs: 500}`. No `activityStart` / `activityEnd`; no 2 min talk timer. The prompt no longer says
