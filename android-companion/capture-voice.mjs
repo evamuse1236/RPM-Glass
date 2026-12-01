@@ -2,6 +2,7 @@ import {startVoice} from './voice-client.mjs';
 import {liveSetup} from './voice-tools.mjs';
 import {telegramLink} from './voice-telegram.mjs';
 import {voiceChoice} from './voice-choice.mjs';
+import {nativeLive,NO_KEY} from './voice-native-live.mjs';
 import {applyRamble,undoRamble,rambleTrace} from './voice-turn.mjs';
 import {el,button} from './capture-dom.mjs';
 import {card,kicker,actionsRow} from './capture-cards.mjs';
@@ -10,9 +11,11 @@ import {voiceTable,mergeVoiceRows} from './capture-voice-table.mjs';
 import {userMessage} from './user-message.mjs';
 import {voiceMark,holdStage,voiceWordsMark,armReceiptMark,receiptMarkIfArmed} from './voice-marks.mjs';
 
-export const NO_KEY='Connect a Gemini key in Settings to talk to RPM.';
+export {NO_KEY};
 export const NO_MIC='Allow the microphone to talk to RPM. Typing still works.';
 export const MISSED='Didn’t catch that. Try again.';
+/** A pre-opened Live session with no tap closes after this long, to cap what an unused session can bill. */
+export const MAX_PREOPEN_MS=20000;
 const LIVE=new Set(['connecting','listening','working','speaking']);
 
 /** A short rising tone when a request is saved, made with Web Audio so no sound file ships. */
@@ -36,7 +39,7 @@ export function chime(AudioContextImpl=globalThis.AudioContext){
  */
 export function createVoiceMode({platform,conversationId,onChange,afterSave,onLevel=()=>{},start=startVoice,now=()=>new Date(),
  timeZone=Intl.DateTimeFormat().resolvedOptions().timeZone,doc=globalThis.document,win=globalThis.window,sound=()=>chime(),
- savedRows=()=>null,openItem=()=>{}}){
+ savedRows=()=>null,openItem=()=>{},openLive=null,preopenMs=MAX_PREOPEN_MS,clock=()=>Date.now()}){
  let live=null,shown=null,session=null,call=null,calling=false,failure=null,failureFace=null,saveProblem=null;
  let saved=[],liveRows=new Map(),heard={request:0,text:''},moment={n:0,kind:null};
  const telegram=telegramLink({action:(name,payload)=>platform.action(name,payload)});
@@ -50,7 +53,12 @@ export function createVoiceMode({platform,conversationId,onChange,afterSave,onLe
  const TELEGRAM_WAIT_MS=1500;
  const telegramChecked=Promise.race([telegramKnown.then(()=>{}),new Promise(r=>setTimeout(r,TELEGRAM_WAIT_MS))]);
  const changed=()=>{const key=JSON.stringify([live,failure,saved.length,[...liveRows],heard,moment.n]);if(key===shown)return;shown=key;onChange();};
- const token=async setup=>{const reply=await platform.action('voiceToken',{setup});if(reply?.missingKey)throw new Error(NO_KEY);return reply;};
+ openLive??=nativeLive({action:(name,payload)=>platform.action(name,payload),win});
+ let pre=null,preopenSpent=false,paused=false,lastOpen=-Infinity;
+ /** Java opens at most one session every 3 s (`VoiceToken.GAP_MS`); an open soon after another waits out the rest, plus a margin for the bridge. */
+ const GAP_MS=3000,GAP_MARGIN_MS=150;
+ const openFresh=setup=>{const since=clock()-lastOpen,after=since<GAP_MS?GAP_MS-since+GAP_MARGIN_MS:0;lastOpen=clock()+after;return openLive(setup,{after});};
+ const setupAt=at=>liveSetup(new Date(at),timeZone,{data:platform.voiceData(),continuous:true,telegram:withTelegram,...voiceChoice()});
  const stop=()=>session?.stop();
  const hangUp=()=>session?.hangUp?.()??session?.stop();
  const kindOf=result=>{
@@ -94,9 +102,11 @@ export function createVoiceMode({platform,conversationId,onChange,afterSave,onLe
   changed();
   try{
    await telegramChecked;
-   if(doc?.visibilityState==='hidden'){live=null;calling=false;changed();return;}
-   session=(win?.__rpmVoiceStart??start)({continuous:true,telegram,data:()=>platform.voiceData(),timeZone,now,workletUrl:'/voice-mic-worklet.js',token,onLevel,onRequest:saveRequest,
-    setup:()=>liveSetup(now(),timeZone,{data:platform.voiceData(),continuous:true,telegram:withTelegram,...voiceChoice()}),onChange:hear});
+   if(doc?.visibilityState==='hidden'){dropPreopen();live=null;calling=false;changed();return;}
+   let first=takePreopen();
+   const open=setup=>{if(first&&setup===first.setup){const p=first;first=null;return adopt(p);}first=null;return openFresh(setup);};
+   session=(win?.__rpmVoiceStart??start)({continuous:true,telegram,data:()=>platform.voiceData(),timeZone,now,workletUrl:'/voice-mic-worklet.js',live:open,onLevel,onRequest:saveRequest,
+    setup:()=>first?first.setup:setupAt(now().getTime()),onChange:hear});
    const result=await session.done;
    session=null;live=null;
    if(result.code==='no-mic'){
@@ -109,6 +119,44 @@ export function createVoiceMode({platform,conversationId,onChange,afterSave,onLe
    changed();
   }catch(error){session=null;live=null;failure={phase:'failed',error:userMessage(error)};changed();}
  }
+
+ /**
+  * Opens the Live session when Capture opens, so Gemini is ready before the tap. Nothing goes up until the tap adopts it.
+  * It closes after `preopenMs` with no tap and when Capture is hidden, and is not opened again until `captureOpened()`.
+  */
+ async function preopen(){
+  if(preopenSpent||pre||session||active()||paused)return;
+  preopenSpent=true;
+  await telegramChecked;
+  if(session||active()||paused||doc?.visibilityState==='hidden')return;
+  const at=now().getTime(),setup=setupAt(at),socket=openFresh(setup);
+  const p={at,setup,text:JSON.stringify(setup),socket,early:[],open:false,closed:null,timer:null,readyAt:null,startedAt:globalThis.performance?.now?.()??null};
+  socket.onopen=()=>{p.open=true;};
+  socket.onmessage=e=>{p.early.push(e);if(p.readyAt==null&&/"setupComplete"/.test(String(e.data)))p.readyAt=globalThis.performance?.now?.()??null;};
+  socket.onclose=e=>{p.closed=e??{};if(pre===p)dropPreopen();};
+  p.timer=setTimeout(()=>{if(pre===p)dropPreopen();},preopenMs);
+  pre=p;
+ }
+ function dropPreopen(){const p=pre;pre=null;if(!p)return;clearTimeout(p.timer);try{p.socket.close();}catch{}}
+ /** The pre-opened session, if it is still open and its setup still matches the plan, voice and persona; else none. */
+ function takePreopen(){
+  const p=pre;
+  if(!p)return null;
+  if(p.closed||JSON.stringify(setupAt(p.at))!==p.text){dropPreopen();return null;}
+  pre=null;clearTimeout(p.timer);
+  return p;
+ }
+ /** Hands the session to the call: what arrived before the tap (open, setupComplete) is replayed to its handlers. */
+ function adopt(p){
+  const socket=p.socket;socket.onopen=socket.onmessage=socket.onclose=null;
+  queueMicrotask(()=>{
+   // voice-time: when Gemini was really ready, before the tap (the session's own marks were reset at the tap).
+   if(win?.__rpmVoiceTiming===true)for(const [name,at] of [['Tpreopen',p.startedAt],['Tpreready',p.readyAt]])if(at!=null)try{globalThis.performance.mark(`voice:${name}`,{startTime:at});}catch{}
+   if(p.open)socket.onopen?.();for(const e of p.early)socket.onmessage?.(e);
+  });
+  return socket;
+ }
+ function background(){paused=true;dropPreopen();hangUp();}
 
  /** One Undo per ramble: it reverts the batch through the same save path, or returns why it cannot. */
  async function undo(messageId){
@@ -130,10 +178,12 @@ export function createVoiceMode({platform,conversationId,onChange,afterSave,onLe
   return failureFace.node;
  }
 
- if(typeof doc?.addEventListener==='function')doc.addEventListener('visibilitychange',()=>{if(doc.visibilityState==='hidden')hangUp();});
- if(win)win.rpmVoiceBackground=hangUp;
+ if(typeof doc?.addEventListener==='function')doc.addEventListener('visibilitychange',()=>{if(doc.visibilityState==='hidden')background();});
+ if(win)win.rpmVoiceBackground=background;
  return {
-  begin,stop,hangUp,undo,active,
+  begin,stop,hangUp,undo,active,preopen,
+  /** Capture opened again (a new arrival): the next `preopen()` may open a session. */
+  captureOpened(){preopenSpent=false;paused=false;},
   get live(){return live;},
   /** Why the last call ended badly ({phase:'failed'|'no-mic'}), or null. */
   get failure(){return failure;},

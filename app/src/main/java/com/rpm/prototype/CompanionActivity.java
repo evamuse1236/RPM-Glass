@@ -27,11 +27,20 @@ public class CompanionActivity extends Activity {
     private FrameLayout root;private int insetTop=0,insetBottom=0,insetLeft=0,insetRight=0,systemBottom=0;
     private final ExecutorService work=Executors.newFixedThreadPool(2);
     private final ExecutorService captureInput=Executors.newSingleThreadExecutor();
+    // Voice gets its own thread so a cold start's load, save and model warm-up never queue the token mint.
+    private final ExecutorService voiceWork=Executors.newSingleThreadExecutor();
+    // The Gemini Live socket lives here, not in the page: the key stays in Java. Events reach the page as window.rpmLive(id,kind,text).
+    private final NativeLive live=new NativeLive(new NativeLive.Sink(){
+        @Override public void open(String id){toLive(id,"open",null);}
+        @Override public void message(String id,String text){toLive(id,"message",text);}
+        @Override public void closed(String id,String reason){toLive(id,"close",reason);}
+    });
+    private void toLive(String id,String kind,String text){String js="window.rpmLive?.("+JSONObject.quote(id)+","+JSONObject.quote(kind)+","+(text==null?"null":JSONObject.quote(text))+")";runOnUiThread(()->{if(!closing&&web!=null)web.evaluateJavascript(js,null);});}
     private final Runnable syncRefresh=()->{if(!closing&&web!=null)web.evaluateJavascript("window.rpmPhoneRefresh?.()",null);};
     void syncChanged(){syncRefresh.run();}
     private final ModelRequests modelRequests=new ModelRequests();private final ModelGateway models=new ModelGateway(this);
     @Override public void onCreate(Bundle saved){super.onCreate(saved);expanded=saved!=null&&saved.getBoolean("expanded");getWindow().setBackgroundDrawableResource(android.R.color.transparent);getWindow().clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
-        if(!planning())work.execute(()->{models.warm();if(GeminiKey.has(this))VoiceToken.warm();});
+        if(!planning()){work.execute(models::warm);if(GeminiKey.has(this))voiceWork.execute(VoiceToken::warm);}
         if(planning()){expanded=true;getWindow().setBackgroundDrawableResource(R.color.rpm_surface);}
         web=new WebView(this);if(!planning())web.setAlpha(0);web.setBackgroundColor(planning()?getColor(R.color.rpm_surface):Color.TRANSPARENT);WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);s.setMediaPlaybackRequiresUserGesture(true);s.setSupportMultipleWindows(false);s.setJavaScriptCanOpenWindowsAutomatically(false);s.setSafeBrowsingEnabled(true);applyTextScale();
         settingsController=new CompanionSettingsController(this,this::settingsChanged);
@@ -89,9 +98,11 @@ public class CompanionActivity extends Activity {
     @Override public void onBackPressed(){if(Build.VERSION.SDK_INT<33)handleBack();}
     int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
     @Override protected void onSaveInstanceState(Bundle out){out.putBoolean("expanded",expanded);super.onSaveInstanceState(out);}
-    @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);if(intent.getBooleanExtra("reload",false))web.reload();else if(!planning())arrive();}
+    @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);if(intent.getBooleanExtra("reload",false)){live.closeAll();web.reload();}else if(!planning())arrive();}
     // The widget's mic opens Capture already listening (once: a reload afterwards only focuses the field); anything else opens the keyboard.
-    private void arrive(){if(web==null)return;if(!"com.rpm.widget.voice".equals(getIntent().getAction())){openKeyboard();return;}getIntent().setAction("com.rpm.widget.capture");if(BuildConfig.DEBUG&&VoiceHarness.holding(this))return;web.post(()->{if(!closing&&web!=null)web.evaluateJavascript("window.rpmStartVoice?window.rpmStartVoice():(window.rpmPendingVoice=true)",null);});}
+    // Capture tells the page how it was opened: the widget's Capture bar is for typing, so it never pre-opens a Live session.
+    static String arrival(String action){return "com.rpm.widget.capture".equals(action)?"type":"open";}
+    private void arrive(){if(web==null)return;if(!"com.rpm.widget.voice".equals(getIntent().getAction())){String kind=arrival(getIntent().getAction());web.post(()->{if(!closing&&web!=null)web.evaluateJavascript("window.rpmCaptureArrived?window.rpmCaptureArrived("+JSONObject.quote(kind)+"):(window.rpmPendingArrival="+JSONObject.quote(kind)+")",null);});openKeyboard();return;}getIntent().setAction("com.rpm.widget.capture");if(BuildConfig.DEBUG&&VoiceHarness.holding(this))return;web.post(()->{if(!closing&&web!=null)web.evaluateJavascript("window.rpmStartVoice?window.rpmStartVoice():(window.rpmPendingVoice=true)",null);});}
     private android.content.BroadcastReceiver notchSaved;
     @Override protected void onResume(){super.onResume();notchSaved=NotchRunner.onSaved(this,()->{if(!closing&&web!=null)web.evaluateJavascript("window.rpmPhoneRefresh?.()",null);});applyTextScale();if(settingsController!=null)settingsController.onResume();work.execute(()->{NotchSetup.check(this);try{JSONObject d=CompanionStore.read(this);if(d!=null)CompanionAlerts.reconcile(this,d,false);}catch(Exception ignored){}runOnUiThread(this::settingsChanged);});}
     @Override protected void onPause(){if(web!=null&&!voice.asking())web.evaluateJavascript("window.rpmVoiceBackground?.()",null);unregisterReceiver(notchSaved);if(settingsController!=null)settingsController.onPause();super.onPause();}
@@ -100,11 +111,14 @@ public class CompanionActivity extends Activity {
     @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){super.onRequestPermissionsResult(request,permissions,results);
         if(voice.permissionResult(request,results))return;
         if(settingsController!=null)settingsController.onRequestPermissionsResult(request);settingsChanged();}
-    @Override protected void onDestroy(){closing=true;modelRequests.cancelAll();if(settingsController!=null){settingsController.destroy();settingsController=null;}if(web!=null){web.removeJavascriptInterface("RpmNative");web.destroy();web=null;}captureInput.shutdown();work.shutdown();super.onDestroy();}
+    @Override protected void onDestroy(){closing=true;modelRequests.cancelAll();if(settingsController!=null){settingsController.destroy();settingsController=null;}if(web!=null){web.removeJavascriptInterface("RpmNative");web.destroy();web=null;}live.shutdown();captureInput.shutdown();voiceWork.shutdown();work.shutdown();super.onDestroy();}
     private void reply(String id,Object value,String error){runOnUiThread(()->{if(!closing&&web!=null)web.evaluateJavascript("window.rpmBridgeResult("+JSONObject.quote(id)+","+(value==null?"null":value.toString())+","+(error==null?"null":JSONObject.quote(error))+")",null);});}
     final class Bridge {
         @JavascriptInterface public void diagnostic(String body){if(!closing)Diagnostics.fromJs(CompanionActivity.this,body);}
         @JavascriptInterface public void diagnosticsReady(){diagnosticReady=true;}
+        /** One page message on an open Live session; NativeLive refuses anything but realtimeInput and toolResponse. */
+        @JavascriptInterface public boolean liveSend(String session,String text){return !closing&&live.send(session,text);}
+        @JavascriptInterface public void liveClose(String session){live.close(session);}
         @JavascriptInterface public void invoke(String id,String action,String payload){if(closing||id==null||!id.matches("[a-f0-9-]{36}:[0-9]{1,12}")||payload==null||payload.length()>16*1024*1024)return;
             final JSONObject p;final String modelId;final ModelRequests.Request request;
             try{p=new JSONObject(payload);
@@ -127,6 +141,11 @@ public class CompanionActivity extends Activity {
                 modelId=p.optString("requestId",id);
                 request=("model".equals(action)||"decision".equals(action))?modelRequests.register(modelId):null;
             }catch(Exception e){reply(id,null,e.getMessage());return;}
+            switch(action){
+                case "liveOpen":case "micAccess":voiceWork.execute(()->{BridgeCallRecord log=new BridgeCallRecord(action,p);try{Object result="liveOpen".equals(action)?live.open(p.optString("id",null),p.opt("setup"),()->GeminiKey.get(CompanionActivity.this),System.currentTimeMillis()):voice.invoke(action,p);log.result(result);reply(id,result,null);}
+                    catch(Exception e){reply(id,null,log.fail(e));}finally{log.record(CompanionActivity.this,id,modelId);}});return;
+                default:break;
+            }
             work.execute(()->{BridgeCallRecord log=new BridgeCallRecord(action,p);try{Object result;
                 switch(action){
                     case "load":result=CompanionStore.loadReply(CompanionActivity.this,p,phoneStatus());break;
@@ -136,7 +155,7 @@ public class CompanionActivity extends Activity {
                     case "legacyEntries":result=LegacyImport.read(CompanionActivity.this);break;
                     case "legacyImported":LegacyImport.markDone(CompanionActivity.this);result=new JSONObject();break;
                     case "dictate":runOnUiThread(()->voice.dictate(id));return;
-                    case "voiceToken":case "micAccess":case "micSettings":case "telegram":result=voice.invoke(action,p);break;
+                    case "micSettings":case "telegram":result=voice.invoke(action,p);break;
                     case "haptic":runOnUiThread(()->{if(!closing&&web!=null)web.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);});result=new JSONObject();break;
                     case "keyboard":runOnUiThread(()->{if(closing||web==null)return;web.requestFocus();((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showSoftInput(web,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);});result=new JSONObject();break;
                     case "appSettings":result=settingsController.read();break;

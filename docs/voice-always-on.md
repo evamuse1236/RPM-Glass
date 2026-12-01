@@ -10,7 +10,22 @@ Reviews: Grok (code) and Terra (Live API docs), 2026-10-31; their points are fol
 ## Behaviour (phone, `continuous: true`)
 
 1. The widget mic tap (or the Capture mic) opens one Live session. The mic records from the tap; audio is queued until
-   `setupComplete`, then sent (already true). The setup is built from the loaded store (keep the `/api/state` wait).
+   `setupComplete`, then sent. The setup is built from the loaded store (keep the `/api/state` wait).
+   Changed 2026-12-01: the orb says "Listening" and the chime plays at the first mic frame (T3), not at
+   `setupComplete` (T4). The queue holds at most 2 MB (`QUEUE_MAX_BYTES`, about 48 s; later audio is dropped). If the
+   session then fails before `setupComplete`, or the user hangs up after speaking but before it, the failure starts
+   with "Your words were not heard." (through `userMessage`), never "Your words are saved". A reconnect after
+   `goAway` still shows "Getting ready" and chimes at its `setupComplete`.
+   The token and socket start at the same time as the mic setup; a mic that fails ends the session and closes the
+   socket. The 20 s quiet timer starts only once the mic is wired.
+   Capture opened from the launcher or planner pre-opens the session with no uplink until the tap (`docs/voice-mode.md`,
+   "Capture pre-opens the session"); the tap adopts it, so Gemini is usually ready before the mic.
+   Since 2026-12-01 there is no token on the phone: Java opens the Live socket (`NativeLive`, see `docs/voice-mode.md`),
+   so the tap skips the mint round trip. A reconnect opens a new native socket after `VoiceToken.GAP_MS`.
+   Cold start: the widget's `rpmStartVoice` waits for Capture's data (or a running turn) and `render()` starts it, with
+   no 200 ms poll. `GeminiKey.has` only checks the saved preference (no decrypt); a key that cannot be read fails at
+   open with "The Gemini key could not be read." `liveOpen` and `micAccess` run on their own Java thread, away from
+   the 2-thread pool that load, save and model calls share.
 2. No Stop. Automatic activity detection ends each user utterance:
    `realtimeInputConfig.automaticActivityDetection = {disabled: false, endOfSpeechSensitivity: 'END_SENSITIVITY_HIGH',
    silenceDurationMs: 500}`. No `activityStart` / `activityEnd`; no 2 min talk timer. The prompt no longer says
@@ -29,8 +44,8 @@ Reviews: Grok (code) and Terra (Live API docs), 2026-10-31; their points are fol
    `serverContent.interrupted` clears the speaker queue. Full duplex (talking over Gemini) is a later step, after
    the S24 FE echo test.
 6. A short local sound (Web Audio, no asset file) plays when a request is saved.
-7. `goAway` or a closed socket in an open session: save the request in progress, wait out `VoiceToken.GAP_MS`, mint a
-   new token with a setup built from the current store, and continue. Never replay old audio. Session resumption
+7. `goAway` or a closed socket in an open session: save the request in progress, wait out `VoiceToken.GAP_MS`, open a
+   new session (native on the phone) with a setup built from the current store, and continue. Never replay old audio. Session resumption
    handles and context compression are phase 2.
 8. The receipt shows Discard only while `rambleUndoable` is true. Each request gets its own receipt; the session keeps
    listening below it.
@@ -39,8 +54,8 @@ Reviews: Grok (code) and Terra (Live API docs), 2026-10-31; their points are fol
 
 ## Must stay true
 
-- The key never reaches page code. `VoiceToken.check` accepts the new setup values and nothing wider; the token locks
-  the exact setup the page sends.
+- The key never reaches page code. `VoiceToken.check` accepts the new setup values and nothing wider; on the phone
+  Java sends that checked setup itself (`NativeLive`), and the page can send only audio and tool answers.
 - Every save goes through `platform.saveWith` (reload and retry). Words are saved before or with changes, never lost.
 - The plan in the prompt (`liveSetup(now, tz, {data})`, <= 40 KB) stays.
 - Errors reach the screen only through `userMessage`. Release builds carry no fake mic and no timing hooks.

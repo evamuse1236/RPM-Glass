@@ -134,6 +134,12 @@ function emulatorVoiceTimeIo(argv, fixtures) {
       }
       let backs = 0;
       while (/PlannerActivity/.test(foregroundActivity(serial) ?? '') && backs < 6) { shell(serial, 'input keyevent 4'); backs += 1; await sleep(700); }
+      if (argv.preopen && !human) {
+        await openLauncher(serial, null);
+        await reads.capturePage('Capture to open before a --preopen voice-time run');
+        await sleep(PREOPEN_WAIT_MS);
+        return Date.now();
+      }
       const t0 = Date.now();
       await openLauncher(serial, 'com.rpm.widget.voice');
       await reads.capturePage('Capture to open for voice-time');
@@ -164,6 +170,9 @@ function emulatorVoiceTimeIo(argv, fixtures) {
 const PROPS = ['ro.kernel.qemu', 'ro.boot.qemu', 'ro.hardware'];
 
 /** Asks the device itself; a device that cannot answer is treated as a phone. */
+/** --preopen: Capture opens from the launcher and stays open this long before the voice tap (armAndStart). */
+const PREOPEN_WAIT_MS = 3000;
+
 export function deviceIsEmulator(serial) {
   if (!serial) return false;
   const props = {};

@@ -30,7 +30,8 @@ test('voice-time help names the flags and the Hang up orb', () => {
 test('voice-time rejects a bad run count and an unknown fixture', () => {
   assert.throws(() => parseVoiceTimeArgs({runs: '0'}, EMU), UserError);
   assert.throws(() => parseVoiceTimeArgs({fixture: 'live'}, EMU), UserError);
-  assert.deepEqual(parseVoiceTimeArgs({}, EMU), {runs: 1, fixture: 'all', human: false, warm: false, store: 'seed', session: null, emulator: true, percentiles: false});
+  assert.deepEqual(parseVoiceTimeArgs({}, EMU), {runs: 1, fixture: 'all', human: false, warm: false, preopen: false, store: 'seed', session: null, emulator: true, percentiles: false});
+  assert.equal(parseVoiceTimeArgs({preopen: true}, EMU).preopen, true, '--preopen keeps Capture open 3 s before the tap');
   assert.equal(parseVoiceTimeArgs({session: 'two'}, EMU).session, 'two');
   assert.throws(() => parseVoiceTimeArgs({session: 'three'}, EMU), UserError);
   assert.equal(parseVoiceTimeArgs({runs: '4', human: true}, EMU).human, true);

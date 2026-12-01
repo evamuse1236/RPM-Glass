@@ -27,15 +27,22 @@ test('the Gemini key lives apart from the OpenRouter key and is redacted', () =>
   assert.doesNotMatch(read('android-companion/settings.mjs'), /GeminiKey\.get|geminiKey\b(?!\w)/, 'the page sees only hasGeminiKey');
 });
 
-test('the voice token is minted only in Java, with checks before the key', () => {
-  const token = java('VoiceToken');
-  assert.match(token, /x-goog-api-key/);
-  assert.doesNotMatch(token, /\?key=|Log\./, 'the key goes in a header and nothing is logged');
-  const mint = token.slice(token.indexOf('static JSONObject mint('));
-  assert.ok(mint.indexOf('check(rawSetup)') < mint.indexOf('keys.call()'), 'the setup is checked before the key is read');
-  assert.match(java('CompanionVoice'), /case "voiceToken":return VoiceToken\.mint\(\(\)->GeminiKey\.get\(/);
-  assert.match(java('CompanionActivity'), /case "voiceToken":case "micAccess":case "micSettings":case "telegram":result=voice\.invoke\(action,p\)/);
+test('the phone opens Gemini Live only in Java, with the setup checked before the key is read', () => {
+  const live = java('NativeLive');
+  assert.match(live, /header\("x-goog-api-key",key\)/);
+  assert.doesNotMatch(live, /\?key=|Log\./, 'the key goes in a header and nothing is logged');
+  const open = live.slice(live.indexOf('JSONObject open('));
+  assert.ok(open.indexOf('VoiceToken.check(rawSetup)') < open.indexOf('keys.call()'), 'the setup is checked before the key is read');
+  assert.ok(open.indexOf('VoiceToken.claim(now)') > 0, 'at most one session every GAP_MS');
+  assert.match(live, /SENDABLE=Set\.of\("realtimeInput","toolResponse"\)/, 'the page cannot send a setup of its own');
+  assert.doesNotMatch(java('VoiceToken'), /auth_tokens|static JSONObject mint\(/, 'no ephemeral token on the phone');
+  assert.doesNotMatch(java('CompanionVoice'), /voiceToken/);
+  assert.match(java('CompanionActivity'), /case "liveOpen":case "micAccess":voiceWork\.execute\(\(\)->\{BridgeCallRecord log=new BridgeCallRecord\(action,p\);try\{Object result="liveOpen"\.equals\(action\)\?live\.open\(p\.optString\("id",null\),p\.opt\("setup"\),\(\)->GeminiKey\.get\(/);
+  assert.match(java('CompanionActivity'), /case "micSettings":case "telegram":result=voice\.invoke\(action,p\)/);
   assert.match(java('CompanionVoice'), /case "telegram":return TelegramBridge\.call\(p,BuildConfig\.TELEGRAM_BRIDGE\);/);
+  const page = read('android-companion/capture-voice.mjs');
+  assert.match(page, /openLive\?\?=nativeLive\(/, 'phone voice uses the native socket');
+  assert.doesNotMatch(page, /voiceToken/);
 });
 
 test('the WebView mic is granted only through MicGrant', () => {
@@ -75,4 +82,34 @@ test('the mic permission prompt does not stop the ramble that asked for it', () 
   const pause = java('CompanionActivity').match(/protected void onPause\(\)\{([^\n]*)/)?.[1] ?? '';
   assert.match(pause, /!voice\.asking\(\)[^;]*rpmVoiceBackground/, 'onPause skips the background stop while Android asks for the mic');
   assert.match(java('CompanionVoice'), /boolean asking\(\)\{return pendingMic!=null;\}/);
+});
+
+test('voice starts cold without polling, decrypting or waiting on the shared pool', () => {
+  const keyHas = java('GeminiKey').match(/static boolean has\(Context c\)\{([^\n]*)\}/)?.[1] ?? '';
+  assert.match(keyHas, /\.contains\(PREF\)/, 'GeminiKey.has checks the preference');
+  assert.doesNotMatch(keyHas, /get\(|Cipher/, 'GeminiKey.has never decrypts');
+  const activity = java('CompanionActivity');
+  assert.match(activity, /voiceWork=Executors\.newSingleThreadExecutor\(\)/, 'voice has its own thread');
+  assert.match(activity, /case "liveOpen":case "micAccess":voiceWork\.execute/, 'the session opens off the shared pool');
+  assert.match(activity, /voiceWork\.execute\(VoiceToken::warm\)/, 'the Gemini warm-up runs on the voice thread');
+  assert.match(activity, /voiceWork\.shutdown\(\)/);
+  const capture = read('android-companion/capture-app.mjs');
+  assert.doesNotMatch(capture, /rpmStartVoice\(tries/, 'no 200 ms poll');
+  assert.match(capture, /startVoiceWhenReady\(\)/, 'a waiting voice tap starts when Capture is ready');
+});
+
+test('a widget voice tap that waits expires after 5 s and when Capture is hidden', () => {
+  const capture = read('android-companion/capture-app.mjs');
+  assert.match(capture, /VOICE_WAIT_MS=5000/);
+  assert.match(capture, /Date\.now\(\)-voiceWaiting>VOICE_WAIT_MS/);
+  assert.match(capture, /visibilityState==='hidden'\)voiceWaiting=0/);
+});
+
+test('Capture pre-opens a Live session only when opened to talk, never from the typing bar', () => {
+  const activity = java('CompanionActivity');
+  assert.match(activity, /static String arrival\(String action\)\{return "com\.rpm\.widget\.capture"\.equals\(action\)\?"type":"open";\}/);
+  assert.match(activity, /window\.rpmCaptureArrived/);
+  const capture = read('android-companion/capture-app.mjs');
+  assert.match(capture, /if\(arrival!=='open'\|\|!s\.state\|\|!platform\.hasGeminiKey\?\.\(\)\)return;/);
+  assert.match(capture, /voiceMode\.captureOpened\(\)/);
 });

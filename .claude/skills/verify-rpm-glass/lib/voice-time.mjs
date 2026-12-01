@@ -40,7 +40,8 @@ export function parseVoiceTimeArgs(argv, {fixtureIds = FIXTURE_ORDER, emulator =
   const store = !emulator ? null : argv.store === undefined || argv.store === true ? 'seed' : String(argv.store);
   const session = argv.session === undefined ? null : String(argv.session);
   if (session !== null && !SESSION_CLIPS[session]) throw new UserError(`Unknown voice session "${session}".`, `One of: ${Object.keys(SESSION_CLIPS).join(', ')}.`);
-  return {runs, fixture, human, warm, store, session, emulator, percentiles: argv.runs !== undefined, ...(clips ? {clips} : {})};
+  const preopen = argv.preopen === true || argv.preopen === 'true';
+  return {runs, fixture, human, warm, preopen, store, session, emulator, percentiles: argv.runs !== undefined, ...(clips ? {clips} : {})};
 }
 
 /** `--clip a.wav,b.wav` as a list of paths; the flag needs at least one. */
@@ -233,9 +234,9 @@ export async function oneSessionRun({plan, clips, io, index}) {
   const device = await io.describeDevice();
   const run = {
     runId: io.runId?.(clips[0], index) ?? `voice-session-${clips.map(c => c.id).join('+')}-${index}-${t0}`,
-    session: plan.session ?? 'one', warm: !!plan.warm, fixtures: clips.map(c => c.id),
+    session: plan.session ?? 'one', warm: !!plan.warm, preopen: !!plan.preopen, fixtures: clips.map(c => c.id),
     buildHash: device.buildHash ?? null, device: device.device ?? null,
-    marks, listening: delta(marks.T4, marks.T0), requests, receipts, problems,
+    marks, listening: delta(marks.T4, marks.T0), shown: delta(marks.Tlisten ?? marks.T4, marks.T0), requests, receipts, problems,
     logErrors: await io.countLogErrors(),
   };
   const answered = n => clips[n - 1].waitFor === 'any' ? marks[`T8#${n}`] ?? marks[`T9#${n}`] : marks[`T8#${n}`];
@@ -257,6 +258,7 @@ export function formatSessionTable(runs, {percentiles = false, human = false} = 
     if (percentiles) cells.push(col(sec(percentile(values, 50))), col(sec(percentile(values, 90))));
     lines.push(cells.join(''));
   };
+  row('Tap to Listening shown', runs.map(run => run.shown ?? run.listening));
   row('Tap to Gemini listening', runs.map(run => run.listening));
   for (let n = 1; n <= count; n++) for (const [label, key] of SESSION_ROWS) row(`R${n} ${label}`, runs.map(run => run.requests[n - 1]?.[key] ?? null));
   lines.push(['Receipt right'.padEnd(width), ...runs.map(run => col(run.requests.map(r => r.receiptRight ?? '-').join('/')))].join(''));
@@ -310,7 +312,7 @@ export async function humanSessionRun({plan, io, index}) {
     runId: io.runId?.(null, index) ?? `voice-human-${plan.session ?? 'open'}-${index}-${t0}`,
     session: plan.session ?? 'open', human: true, warm: !!plan.warm, fixtures: [],
     buildHash: device.buildHash ?? null, device: device.device ?? null,
-    marks, listening: delta(marks.T4, marks.T0), requests, receipts, problems,
+    marks, listening: delta(marks.T4, marks.T0), shown: delta(marks.Tlisten ?? marks.T4, marks.T0), requests, receipts, problems,
     logErrors: await io.countLogErrors(),
   };
   const missing = [marks.T4, ...requests.flatMap(r => [marks[`T7#${r.n}`], marks[`T8#${r.n}`]])].filter(v => v == null).length;
@@ -339,6 +341,6 @@ export async function runVoiceTimes(plan, io) {
   return {
     ok: errors === 0, errors, workDone: runs.reduce((n, run) => n + run.workDone, 0),
     table: formatSessionTable(runs, {percentiles: plan.percentiles, human: plan.human}),
-    runs: runs.map(run => ({runId: run.runId, file: run.file ?? null, fixtures: run.fixtures, session: run.session, human: !!run.human, warm: run.warm, listening: run.listening, requests: run.requests, errors: run.errors, workDone: run.workDone, problems: run.problems, buildHash: run.buildHash, device: run.device})),
+    runs: runs.map(run => ({runId: run.runId, file: run.file ?? null, fixtures: run.fixtures, session: run.session, human: !!run.human, warm: run.warm, listening: run.listening, shown: run.shown ?? null, requests: run.requests, errors: run.errors, workDone: run.workDone, problems: run.problems, buildHash: run.buildHash, device: run.device})),
   };
 }

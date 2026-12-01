@@ -245,7 +245,11 @@ export function mountCapture(platform){
   for(const b of content.querySelectorAll('button'))if(!b.closest('.view-head'))b.disabled=s.busy;
   $('send').disabled=s.busy||voiceMode.active();composer.voice({phase:phase??voiceMode.failure?.phase??null,listening:s.listening,busy:s.busy,moment:voiceMode.moment});
   formNow();
+  startVoiceWhenReady();
  }
+ // A tap waits at most 5 s, and never past Capture being hidden, so voice never opens long after the tap.
+ const VOICE_WAIT_MS=5000;let voiceWaiting=0;
+ function startVoiceWhenReady(){if(!voiceWaiting)return;if(Date.now()-voiceWaiting>VOICE_WAIT_MS){voiceWaiting=0;return;}if(!s.state||s.busy)return;voiceWaiting=0;queueMicrotask(voice);}
  const replying=()=>!!(answerDraft()||latest()?.clarification?.open||s.focusedDraftId);
  const formNow=()=>forming.update(message.value,{enabled:!!s.state?.aiEnabled,visible:!!s.state&&s.view==='chat'&&!s.listening&&!voiceMode.active()&&!replying()});
  function settle(cardRequest,morphed){
@@ -280,9 +284,17 @@ export function mountCapture(platform){
   onInput:text=>{rememberComposer(text);formNow();if(s.state&&!s.busy&&$('status').textContent&&!$('status').classList.contains('error'))status('');},
   onVoice:orbTap(voiceMode,voice),
  });
- window.rpmStartVoice=(tries=25)=>{if(window.__rpmVoiceHoldStart)return;setView('chat');if((s.busy||!s.state)&&tries>0){setTimeout(()=>window.rpmStartVoice(tries-1),200);return;}voice();};
+ // The widget mic can arrive before Capture has its data, or while a turn runs: the tap waits, and render() starts it.
+ window.rpmStartVoice=()=>{if(window.__rpmVoiceHoldStart)return;voiceWaiting=Date.now();setView('chat');startVoiceWhenReady();};
  if(window.rpmPendingVoice){delete window.rpmPendingVoice;window.rpmStartVoice();}
  window.addEventListener('rpm-calendar-ready',()=>{if(s.state&&!s.busy&&s.view==='chat'&&content.querySelector('.answer'))render();});
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')voiceWaiting=0;});
+ // Opened from the launcher or the planner (not the widget's Capture bar, which is for typing): open the Live session
+ // now, so Gemini is ready by the voice tap. capture-voice closes it after 20 s with no tap or when Capture hides.
+ let arrival=null;
+ const preopenVoice=()=>{if(arrival!=='open'||!s.state||!platform.hasGeminiKey?.())return;arrival=null;voiceMode.preopen().catch(()=>{});};
+ window.rpmCaptureArrived=kind=>{arrival=kind;voiceMode.captureOpened();preopenVoice();};
+ if(window.rpmPendingArrival){window.rpmCaptureArrived(window.rpmPendingArrival);delete window.rpmPendingArrival;}
  window.rpmHandleBack=()=>{
   if(sheet.close())return true;
   if(chips.closeTray())return true;
@@ -304,6 +316,7 @@ export function mountCapture(platform){
   if(!r.ok)throw new Error('state');
   s.state=await r.json();
   render();
+  preopenVoice();
   if(!content.querySelector('.open,.confirm'))message.focus({preventScroll:true});
  }).catch(()=>status('Capture could not open your saved data. Close and open it again.',true));
  return {render,turn};

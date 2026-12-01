@@ -16,6 +16,34 @@ The contract is `docs/voice-always-on.md`. On the phone (`startVoice({continuous
 
 The website keeps the one-press ramble below, unchanged. Tests: `android-companion/voice-open-line.test.mjs`. Timing: `rpmctl voice-time --session two`.
 
+## Changed 2026-12-01: Capture pre-opens the session (approved by Vishwajit)
+
+When Capture opens from the launcher or the planner and a Gemini key exists, the page asks Java to open the Live
+session and send the setup right away (`voiceMode.preopen()`); nothing goes up (no audio, no `realtimeInput`) until the
+voice tap, which adopts the session already ready. Java tells the page how Capture opened (`window.rpmCaptureArrived`):
+the widget's Capture bar (`com.rpm.widget.capture`) is for typing and never pre-opens; the widget mic starts the call at
+once. A pre-opened session with no tap closes after 20 s (`MAX_PREOPEN_MS`) and when Capture is hidden, and Capture does
+not pre-open again until it opens again. If the plan, voice, persona or Telegram link changed before the tap, the tap
+closes it and opens a fresh one. Measured on the emulator (`rpmctl voice-time --preopen`, `docs/voice-latency-loop.md`):
+Gemini ready 2.1-2.5 s before the tap; Listening 0.05-0.08 s after it.
+
+### What a pre-open can cost
+
+Prices from https://aistudio.google.com/docs/pricing (redirected from https://ai.google.dev/gemini-api/docs/pricing),
+read 2026-12-01, row "Gemini 3.8 Live, Gemini 3.8 Live Extended Thinking, and Gemini 3.1 Flash Live Preview": input
+$0.75 per 1M text tokens, $3.00 per 1M audio tokens (or $0.005/min); output $4.50 text, $12.00 audio (or $0.018/min).
+The page does not say whether a session's setup is billed when no turn happens, and states no per-session or per-minute
+session fee; neither do the Live API session-management pages.
+
+- No audio goes up and Gemini says nothing before the tap, so a pre-open adds no audio tokens (inferred from the code:
+  nothing is sent after the setup).
+- Worst case, if the setup is billed as input text on open: the measured setup is 18,119 bytes (11,181 characters of
+  prompt on the gauntlet seed), about 4,500 text tokens at ~4 characters a token (inferred), so about $0.0034 per
+  pre-open, or about $1 a month at 10 Capture opens a day (inferred). Pre-opens that turn into a call cost nothing
+  extra: the call needed that setup anyway.
+- Measured on the emulator: an untapped pre-open's connection is gone 25 s after Capture opens (the warm-up connection
+  of a typing-bar open is still there at 25 s).
+
 ## Facts this design rests on (measured 2026-10-27)
 
 - `gemini-3.8-live` over `BidiGenerateContent`: audio out only (`TEXT` closes with 1007), manual activity detection, tools as `functionDeclarations` with `parametersJsonSchema`. 5 of 5 changes right on a 21 s ramble; first change 2.3 to 2.8 s after stop.
@@ -28,10 +56,12 @@ Every surface uses the same browser client (`voice-client.mjs`) with a one-use t
 
 | Surface | Who holds the key | Token source |
 |---|---|---|
-| Phone (Capture, widget, planner) | Java, in its own encrypted preference (`GeminiKey`), pasted in Settings. It is not a `CompanionKey.Service`, so the model gateway can never send it to another service. | Bridge action `voiceToken`: the page sends the setup, Java forces the model name, mints the token with the key in the `x-goog-api-key` header, and returns `{token,url}`. CSP `connect-src` allows only `wss://generativelanguage.googleapis.com`. The WebView grants only audio capture, only to `https://rpm.local`, only after Android's `RECORD_AUDIO` permission. |
+| Phone (Capture, widget, planner) | Java, in its own encrypted preference (`GeminiKey`), pasted in Settings. It is not a `CompanionKey.Service`, so the model gateway can never send it to another service. | No token (changed 2026-12-01). Bridge action `liveOpen` sends the setup; Java (`NativeLive`) runs `VoiceToken.check`, forces the model name, opens `v1beta ... BidiGenerateContent` with OkHttp and the key in the `x-goog-api-key` header, and sends the setup itself. Server messages reach the page through `window.rpmLive`; the page sends audio and tool answers with `RpmNative.liveSend`, and Java refuses any other message (a second `setup` included). At most one session every `VoiceToken.GAP_MS`. The WebView grants only audio capture, only to `https://rpm.local`, only after Android's `RECORD_AUDIO` permission. |
 | Website | Convex env `GEMINI_API_KEY` | `POST /v1/web/voice-token` (browser auth like the other `/v1/web` routes, its own quota of 30 an hour). The server builds the setup itself from the request's time zone. |
 
-The key never reaches page code. `npm test` greps built assets for the key prefix `AIza`. A token opens one session within a minute and lasts ten.
+The key never reaches page code. `npm test` greps built assets for the key prefix `AIza`. On the website a token opens one session within a minute and lasts ten.
+
+Why the phone moved off tokens (2026-12-01, approved by Vishwajit): the mint was a REST round trip before every session (0.4-0.5 s on the emulator, `docs/voice-latency-loop.md`). OkHttp is 5.x. Voice has its own client (`LiveHttp`, `fastFallback(true)`, HTTP/1.1), apart from Capture's `ModelHttpClient`, so Capture AI's calls are unchanged; `VoiceToken.warm()` opens TLS to the Live host on that pool, so the socket upgrade can reuse it. The mic stays in the page (`getUserMedia` and the AudioWorklet): connect start to first mic frame measured 0.09-0.23 s, so native `AudioRecord` could save at most about that, inside run-to-run noise, and the fake-mic timing harness would be lost.
 
 ## Shared core (`android-companion/voice/`)
 

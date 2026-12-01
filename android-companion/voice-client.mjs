@@ -6,6 +6,12 @@ export const VOICE_LIMITS=Object.freeze({connectMs:10000,talkMs:120000,answerMs:
 const IN_RATE=16000,OUT_RATE=24000,SPEECH_LEVEL=0.12;
 const IDLE=new Set(['IDLE','REQUIRES_ACTION','INTERACTION_STATUS_UNSPECIFIED']);
 
+/** The most audio the open line queues while Gemini gets ready (base64 characters, about 48 s of speech). */
+export const QUEUE_MAX_BYTES=2*1024*1024;
+/** Leads the failure when Listening showed but the words never reached Gemini. */
+export const NOT_HEARD='Your words were not heard.';
+const CANCELLED='Cancelled.';
+
 export class VoiceError extends Error{constructor(code,message){super(message);this.code=code;}}
 const NO_MIC='Allow the microphone to talk to RPM. Typing still works.';
 
@@ -142,22 +148,26 @@ function startRamble({data,timeZone,setup,token,telegram=null,onChange=()=>{},on
  * The phone's open line: one Live session from the tap until hang-up, Capture hidden, or `quietMs` of quiet.
  * Gemini ends each request by itself; each request is its own ramble, saved by `onRequest(result,{index})` on its
  * final idle turn, and the next request starts from `data()` once that save resolves. Uplink audio is dropped while
- * the speaker plays. `goAway` or a dropped socket saves the request in progress, waits `gapMs` and opens a new
- * session from `setup()`. `stop()` cuts RPM's speech, or hangs up when it is quiet.
+ * the speaker plays. The token and socket start with the mic, and a mic that fails ends the session and closes the
+ * socket. Listening shows and the chime plays at the first mic frame; audio queues (at most
+ * `QUEUE_MAX_BYTES`) until `setupComplete`, and a failure before then says the words were not heard. `goAway` or a dropped socket saves the request in progress, waits `gapMs` and opens a new
+ * session from `setup()`. On the phone `live(setup)` gives a socket that Java opened and sent the setup on (`NativeLive`);
+ * the website passes `token(setup)` and this code opens the socket and sends the setup. `stop()` cuts RPM's speech, or hangs up when it is quiet.
  */
-function startOpenLine({data,timeZone,setup,token,telegram=null,onChange=()=>{},onLevel=()=>{},onRequest=async()=>{},workletUrl,now=()=>new Date(),
+function startOpenLine({data,timeZone,setup,token,live=null,telegram=null,onChange=()=>{},onLevel=()=>{},onRequest=async()=>{},workletUrl,now=()=>new Date(),
  media=globalThis.navigator?.mediaDevices,AudioContextImpl=globalThis.AudioContext,AudioWorkletNodeImpl=globalThis.AudioWorkletNode,WebSocketImpl=globalThis.WebSocket,limits=VOICE_LIMITS}){
  const fresh=()=>typeof data==='function'?data():data,setupNow=()=>typeof setup==='function'?setup():setup;
  const quietMs=limits.quietMs??VOICE_LIMITS.quietMs,gapMs=limits.gapMs??VOICE_LIMITS.gapMs;
  const speaker=createSpeaker(AudioContextImpl,onLevel,()=>{touch();notify();}),queue=[],backlog=[];
  let socket=null,mic=null,micContext=null,ready=false,closing=false,connectTimer=null,quietTimer=null,stale=0,resolve;
+ let micLive=false,micWired=false,opened=false,spokeEarly=false,queued=0;
  let ramble=null,count=0,saved=0,saving=null,serverBusy=false,toolsPending=false,replied=false,spoken=false,hush=false,lastMissed=false;
  const done=new Promise(r=>{resolve=r;});
- const phase=()=>!ready?'connecting':speaker.ahead()?'speaking':ramble&&(replied||serverBusy)?'working':'listening';
+ const phase=()=>!ready?(micLive&&!opened?'listening':'connecting'):!micLive?'connecting':speaker.ahead()?'speaking':ramble&&(replied||serverBusy)?'working':'listening';
  const notify=()=>{if(closing)return;const st=ramble?.state;onChange({phase:phase(),heard:st?.heard??'',said:st?.said??'',changes:st?.changes??[],errors:st?.errors??[],request:count,wordsReady:false});};
  const send=m=>{if(ready&&socket?.readyState===1)socket.send(JSON.stringify(m));};
  const releaseMic=()=>{try{mic?.__rpmStop?.();}catch{}mic?.getTracks().forEach(t=>t.stop());mic=null;micContext?.close().catch(()=>{});micContext=null;};
- function touch(){if(closing||!ready)return;stale=0;clearTimeout(quietTimer);quietTimer=setTimeout(quiet,quietMs);}
+ function touch(){if(closing||!ready||!micWired)return;stale=0;clearTimeout(quietTimer);quietTimer=setTimeout(quiet,quietMs);}
  function quiet(){
   if(closing)return;
   if(speaker.ahead()||backlog.some(m=>m.toolCall)||saving||(serverBusy&&!stale++)){quietTimer=setTimeout(quiet,quietMs);return;}
@@ -166,9 +176,9 @@ function startOpenLine({data,timeZone,setup,token,telegram=null,onChange=()=>{},
  function audio(samples){
   if(speaker.ahead())return;
   const level=loudness(samples);onLevel(level);
-  if(level>=SPEECH_LEVEL)touch();
-  const chunk={realtimeInput:{audio:{data:pcm16(samples),mimeType:`audio/pcm;rate=${IN_RATE}`}}};
-  if(ready)send(chunk);else queue.push(chunk);
+  if(level>=SPEECH_LEVEL){touch();if(!opened)spokeEarly=true;}
+  const data=pcm16(samples),chunk={realtimeInput:{audio:{data,mimeType:`audio/pcm;rate=${IN_RATE}`}}};
+  if(ready)send(chunk);else if(queued+data.length<=QUEUE_MAX_BYTES){queue.push(chunk);queued+=data.length;}
  }
  function finishRequest(){
   const r=ramble;ramble=null;
@@ -201,7 +211,7 @@ function startOpenLine({data,timeZone,setup,token,telegram=null,onChange=()=>{},
   notify();
  }
  function receive(m){
-  if(m.setupComplete){ready=true;clearTimeout(connectTimer);voiceMark('T4');for(const c of queue.splice(0))send(c);speaker.chime();touch();notify();return;}
+  if(m.setupComplete){ready=true;clearTimeout(connectTimer);voiceMark('T4');for(const c of queue.splice(0))send(c);queued=0;if(opened)speaker.chime();opened=true;touch();notify();return;}
   if(m.goAway){reconnect();return;}
   if(saving||backlog.length){backlog.push(m);return;}
   handle(m);
@@ -216,6 +226,7 @@ function startOpenLine({data,timeZone,setup,token,telegram=null,onChange=()=>{},
   if(closing)return;
   const missed=quiet&&(ramble?!!ramble.state.heard&&!replied:lastMissed);
   closing=true;clearTimeout(connectTimer);clearTimeout(quietTimer);releaseMic();
+  if(!opened&&micLive&&code==null&&failure!==CANCELLED){if(failure)failure=`${NOT_HEARD} ${userMessage(failure)}`;else if(spokeEarly&&!quiet)failure=NOT_HEARD;}
   await settle();
   speaker.close();
   const s=socket;socket=null;ready=false;try{s?.close();}catch{}
@@ -224,7 +235,7 @@ function startOpenLine({data,timeZone,setup,token,telegram=null,onChange=()=>{},
  }
  async function reconnect(){
   if(closing||!ready)return;
-  ready=false;clearTimeout(quietTimer);queue.length=0;
+  ready=false;clearTimeout(quietTimer);queue.length=0;queued=0;
   const s=socket;socket=null;if(s){s.onmessage=null;s.onclose=null;try{s.close();}catch{}}
   notify();
   await settle();
@@ -235,33 +246,39 @@ function startOpenLine({data,timeZone,setup,token,telegram=null,onChange=()=>{},
   clearTimeout(connectTimer);
   connectTimer=setTimeout(()=>end('Voice could not connect. Check your internet and try again.'),limits.connectMs);
   const locked=setupNow();
-  voiceMark('Ttoken0');
-  const access=await token(locked);
-  voiceMark('Ttoken1');
-  if(closing)return;
-  const ws=new WebSocketImpl(`${access.url}?access_token=${encodeURIComponent(access.token)}`);
+  let ws;
+  if(live)ws=live(locked);
+  else{
+   voiceMark('Ttoken0');
+   const access=await token(locked);
+   voiceMark('Ttoken1');
+   if(closing)return;
+   ws=new WebSocketImpl(`${access.url}?access_token=${encodeURIComponent(access.token)}`);
+  }
   socket=ws;
-  ws.onopen=()=>{voiceMark('Topen');ws.send(JSON.stringify({setup:locked}));};
+  ws.onopen=()=>{voiceMark('Topen');if(!live)ws.send(JSON.stringify({setup:locked}));};
   ws.onmessage=async e=>{
    if(socket!==ws)return;
    try{const m=JSON.parse(typeof e.data==='string'?e.data:await e.data.text());if(m.setupComplete){const wait=beforeStage('T4');if(wait)await wait;}if(socket===ws)receive(m);}
    catch(error){end(userMessage(error));}
   };
-  ws.onclose=()=>{if(socket!==ws||closing)return;if(ready)reconnect();else end('The voice connection closed. Your words are saved.');};
+  ws.onclose=e=>{if(socket!==ws||closing)return;if(ready)reconnect();else end(opened?'The voice connection closed. Your words are saved.':userMessage(e?.reason,'The voice connection closed.'));};
  }
  function hangUp(){return end(null);}
  (async()=>{
+  connect().catch(error=>end(userMessage(error)));
   try{
    try{mic=await captureMic(media,AudioContextImpl);}
    catch(e){throw micError(e);}
    if(closing){releaseMic();return;}
    micContext=new AudioContextImpl({sampleRate:IN_RATE});
    await micContext.audioWorklet.addModule(workletUrl);
+   if(closing){releaseMic();return;}
    const node=new AudioWorkletNodeImpl(micContext,'rpm-mic');
    let firstFrame=true;
-   node.port.onmessage=e=>{if(closing)return;if(firstFrame){firstFrame=false;holdStage('T3');voiceMark('T3');}audio(e.data);};
+   node.port.onmessage=e=>{if(closing)return;const first=firstFrame;if(first){firstFrame=false;micLive=true;holdStage('T3');voiceMark('T3');speaker.chime();voiceMark('Tlisten');}audio(e.data);if(first)notify();};
    if(typeof mic.feed==='function')mic.feed(node.port);else micContext.createMediaStreamSource(mic).connect(node);
-   await connect();
+   micWired=true;touch();notify();
   }catch(error){
    if(error instanceof VoiceError){const text=userMessage(error);onChange({phase:'failed',heard:'',said:'',changes:[],errors:[],request:count,error:text,code:error.code});await end(text,{code:error.code});}
    else end(userMessage(error));
@@ -270,7 +287,7 @@ function startOpenLine({data,timeZone,setup,token,telegram=null,onChange=()=>{},
  return {
   stop(){if(closing)return;if(speaker.ahead()){hush=true;speaker.clear();touch();notify();}else hangUp();},
   hangUp,
-  cancel:()=>end('Cancelled.'),
+  cancel:()=>end(CANCELLED),
   snapshot:()=>ramble?.result()??null,
   done,
  };
