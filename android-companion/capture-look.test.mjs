@@ -26,7 +26,7 @@ test('Scribble: Capture follows the phone theme, light paper in light and dark p
   assert.match(theme, /--bar-shadow:0 4px 0 var\(--ink\)/, 'a hard ink shadow with no blur');
   const css = read('capture.css');
   assert.match(block(css, '.send::before'), /background:var\(--bar-primary\)/);
-  assert.match(block(css, '.send'), /color:var\(--bar-on-primary\)/);
+  assert.match(block(css, '.go>.send'), /color:var\(--bar-on-primary\)/, 'Send keeps its on-primary icon over the ink colour of the other slots');
 });
 
 test('RPM orange is a stroke of 2px or more, never text', () => {

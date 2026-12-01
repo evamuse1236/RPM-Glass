@@ -18,6 +18,7 @@ const ACTIVE=new Set(['draft','review']);
 const WAITING=new Set(['words-kept','confirm','open','question']);
 const AUTO_CLOSE_MS=6000;
 /** While a call is open the composer's placeholder says what voice is doing. */
+const VOICE_NOT_SAVED='Not saved. Your words are kept in History.';
 const CALL_WORDS={connecting:'Getting ready',listening:'Listening',working:'Saving',speaking:'RPM is talking'};
 
 const storage={
@@ -245,7 +246,7 @@ export function mountCapture(platform){
   message.placeholder=voiceMode.active()?CALL_WORDS[phase]:answerDraft()||latest()?.clarification?.open?'Or answer in your own words':s.focusedDraftId?'Tell me what to change':'Capture a thought';
   for(const b of content.querySelectorAll('button'))if(!b.closest('.view-head'))b.disabled=s.busy;
   $('send').disabled=s.busy||voiceMode.active();composer.voice({phase:phase??voiceMode.failure?.phase??null,listening:s.listening,busy:s.busy,moment:voiceMode.moment});
-  const m=voiceMode.moment;if(m?.kind==='oops'&&m.n!==s.oopsShown){s.oopsShown=m.n;status('Not saved. Your words are kept in History.',true);}
+  const m=voiceMode.moment;if(m?.kind==='oops'&&m.n!==s.oopsShown){s.oopsShown=m.n;status(VOICE_NOT_SAVED,true);}
   formNow();
   startVoiceWhenReady();
  }
@@ -283,7 +284,7 @@ export function mountCapture(platform){
  const sheet=installSheet({platform,setView});
  const composer=installComposer({
   onSubmit:text=>{if(!s.busy)send(text);},
-  onInput:text=>{rememberComposer(text);formNow();if(s.state&&!s.busy&&$('status').textContent&&!$('status').classList.contains('error'))status('');},
+  onInput:text=>{rememberComposer(text);formNow();const said=$('status').textContent;if(s.state&&!s.busy&&said&&(said===VOICE_NOT_SAVED||!$('status').classList.contains('error')))status('');},
   onVoice:orbTap(voiceMode,voice),
   onStage:stageTap(voiceMode,voice),
   onType:()=>{voiceWaiting=0;if(voiceMode.active())voiceMode.hangUp();},

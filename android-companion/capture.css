@@ -94,7 +94,7 @@ button{touch-action:manipulation;-webkit-user-select:none;user-select:none}
 .voice-go .glyph.call{color:var(--bar-on-error-container)}
 .bar[data-voice=off] .voice-go .glyph.call,.bar[data-voice=on] .voice-go .glyph.mic{display:none}
 .send::before{background:var(--bar-primary)}
-.send{color:var(--bar-on-primary)}
+.go>.send{color:var(--bar-on-primary)}
 .send:disabled{opacity:.5;cursor:default}
 .voice-go:disabled{cursor:default}
 .go>button:active::before{translate:0 2px;box-shadow:none}
