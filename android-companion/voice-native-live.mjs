@@ -16,7 +16,8 @@ export function nativeLive({action,bridge=globalThis.RpmNative,win=globalThis.wi
   else if(kind==='message')socket.onmessage?.({data:text});
   else if(kind==='close')socket.end(text);
  };
- return function open(setup){
+ /** `after` ms: wait before asking Java (Java opens at most one session every 3 s). */
+ return function open(setup,{after=0}={}){
   const id=crypto.randomUUID();
   const socket={
    readyState:0,onopen:null,onmessage:null,onclose:null,
@@ -25,7 +26,8 @@ export function nativeLive({action,bridge=globalThis.RpmNative,win=globalThis.wi
    end(reason){if(socket.readyState===3)return;socket.readyState=3;sessions.delete(id);bridge?.liveClose(id);socket.onclose?.({reason:reason||'The voice connection closed.'});},
   };
   sessions.set(id,socket);
-  Promise.resolve().then(()=>action('liveOpen',{id,setup})).then(reply=>{if(reply?.missingKey)socket.end(NO_KEY);},error=>socket.end(userMessage(error)));
+  const wait=after>0?new Promise(r=>setTimeout(r,after)):Promise.resolve();
+  wait.then(()=>socket.readyState===3?null:action('liveOpen',{id,setup})).then(reply=>{if(reply?.missingKey)socket.end(NO_KEY);},error=>socket.end(userMessage(error)));
   return socket;
  };
 }

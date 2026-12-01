@@ -27,6 +27,9 @@ final class NativeLive {
         STARTING="Voice is starting. Try again in a few seconds.";
     private static final Set<String> SENDABLE=Set.of("realtimeInput","toolResponse");
     private final Map<String,WebSocket> sockets=new ConcurrentHashMap<>();
+    /** Sessions the page closed before Java opened them: the bridge closes at once, but opens queue on the voice thread. */
+    private final Set<String> cancelled=ConcurrentHashMap.newKeySet();
+    private boolean shut;
     private final Sink sink;private final String endpoint;
     NativeLive(Sink sink){this(sink,ENDPOINT);}
     NativeLive(Sink sink,String endpoint){this.sink=sink;this.endpoint=endpoint;}
@@ -34,6 +37,7 @@ final class NativeLive {
     /** Opens session {@code id}: {} once the socket is asked for, {missingKey:true} with no key. Throws a plain sentence. */
     JSONObject open(String id,Object rawSetup,Callable<String> keys,long now)throws Exception{
         if(id==null||!id.matches("[a-f0-9-]{36}"))throw new IllegalArgumentException("Voice could not start.");
+        synchronized(this){if(shut)throw new IllegalStateException(CLOSED);if(cancelled.remove(id))return new JSONObject();}
         JSONObject setup=VoiceToken.check(rawSetup);
         String key;
         try{key=keys.call();}catch(Exception e){throw new IllegalStateException(KEY_UNREADABLE);}
@@ -41,7 +45,11 @@ final class NativeLive {
         if(!VoiceToken.claim(now))throw new IllegalStateException(STARTING);
         String first=new JSONObject().put("setup",setup).toString();
         Request request=new Request.Builder().url(endpoint).header("x-goog-api-key",key).build();
-        sockets.put(id,LiveHttp.socket(request,new Listener(id,first)));
+        synchronized(this){
+            if(shut)throw new IllegalStateException(CLOSED);
+            if(cancelled.remove(id))return new JSONObject();
+            sockets.put(id,LiveHttp.socket(request,new Listener(id,first)));
+        }
         return new JSONObject();
     }
 
@@ -55,8 +63,16 @@ final class NativeLive {
         try{JSONObject m=new JSONObject(text);if(m.length()==0)return false;for(Iterator<String> k=m.keys();k.hasNext();)if(!SENDABLE.contains(k.next()))return false;return true;}
         catch(Exception e){return false;}
     }
-    void close(String id){WebSocket socket=id==null?null:sockets.remove(id);if(socket!=null)socket.close(1000,null);}
+    void close(String id){
+        if(id==null)return;
+        WebSocket socket;
+        synchronized(this){socket=sockets.remove(id);if(socket==null&&cancelled.size()<64)cancelled.add(id);}
+        if(socket!=null)socket.close(1000,null);
+    }
+    /** Closes every session, for a page reload; new ones may open after. */
     void closeAll(){for(String id:sockets.keySet())close(id);}
+    /** Closes every session and refuses new ones, for the activity's end. */
+    void shutdown(){synchronized(this){shut=true;}closeAll();}
     boolean isOpen(String id){return sockets.containsKey(id);}
 
     static String reason(Throwable error,Response response){
@@ -67,7 +83,7 @@ final class NativeLive {
     private final class Listener extends WebSocketListener {
         private final String id,first;private boolean done;
         Listener(String id,String first){this.id=id;this.first=first;}
-        private synchronized boolean finish(){if(done)return false;done=true;sockets.remove(id);return true;}
+        private boolean finish(){synchronized(NativeLive.this){if(done)return false;done=true;sockets.remove(id);return true;}}
         @Override public void onOpen(WebSocket socket,Response response){socket.send(first);sink.open(id);}
         @Override public void onMessage(WebSocket socket,String text){if(text.length()<=MAX_INBOUND_CHARS)sink.message(id,text);}
         @Override public void onMessage(WebSocket socket,ByteString bytes){if(bytes.size()<=MAX_INBOUND_CHARS)sink.message(id,bytes.utf8());}

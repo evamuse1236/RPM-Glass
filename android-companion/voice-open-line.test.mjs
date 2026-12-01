@@ -471,3 +471,34 @@ test('a plan change after the pre-open gives the tap a fresh session with the ne
  assert.match(opened[1].systemInstruction.parts[0].text,/Pay rent/);
  await mode.hangUp();await ended;
 });
+
+test('a fresh session after a dropped pre-open waits out the 3 s gap, so Java never refuses the tap', async () => {
+ const f=fakes(),platform=phone(day()),waits=[];
+ const {mode}=preMode(f,platform);
+ let clock=1000;
+ const timed=createVoiceMode({platform,conversationId:()=>'c-1',onChange(){},afterSave(){},now:()=>NOW,timeZone:TZ,doc:null,win:{},sound(){},clock:()=>clock,
+  openLive:(setup,{after=0}={})=>{waits.push(after);return f.live(setup);},
+  start:opts=>startVoice({...opts,...f.options,limits:{connectMs:1000,quietMs:5000,gapMs:5}})});
+ timed.preopen();await ticks();
+ clock+=1200;
+ editPlan(platform.store,{type:'saveTask',fields:{title:'Pay rent'}},NOW);
+ const ended=timed.begin();await ticks();
+ assert.equal(waits[0],0,'the pre-open itself waits for nothing');
+ assert.ok(waits[1]>=1800&&waits[1]<=2100,`the fresh open waits the rest of the gap (${waits[1]})`);
+ await timed.hangUp();await ended;
+ void mode;
+});
+
+test('a pause during the pre-open wait stops it from opening', async () => {
+ const f=fakes(),platform=phone(day()),win={};
+ const mode=createVoiceMode({platform,conversationId:()=>'c-1',onChange(){},afterSave(){},now:()=>NOW,timeZone:TZ,doc:null,win,sound(){},openLive:f.live,
+  start:opts=>startVoice({...opts,...f.options})});
+ const pending=mode.preopen();
+ win.rpmVoiceBackground();
+ await pending;await ticks();
+ assert.equal(f.log.sockets.length,0,'no session opens after Capture paused');
+ mode.captureOpened();await mode.preopen();await ticks();
+ assert.equal(f.log.sockets.length,1,'the next arrival may pre-open');
+ win.rpmVoiceBackground();
+ assert.equal(f.socket().readyState,3);
+});

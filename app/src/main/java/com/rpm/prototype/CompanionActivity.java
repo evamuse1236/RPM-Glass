@@ -98,7 +98,7 @@ public class CompanionActivity extends Activity {
     @Override public void onBackPressed(){if(Build.VERSION.SDK_INT<33)handleBack();}
     int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
     @Override protected void onSaveInstanceState(Bundle out){out.putBoolean("expanded",expanded);super.onSaveInstanceState(out);}
-    @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);if(intent.getBooleanExtra("reload",false))web.reload();else if(!planning())arrive();}
+    @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);if(intent.getBooleanExtra("reload",false)){live.closeAll();web.reload();}else if(!planning())arrive();}
     // The widget's mic opens Capture already listening (once: a reload afterwards only focuses the field); anything else opens the keyboard.
     // Capture tells the page how it was opened: the widget's Capture bar is for typing, so it never pre-opens a Live session.
     static String arrival(String action){return "com.rpm.widget.capture".equals(action)?"type":"open";}
@@ -111,7 +111,7 @@ public class CompanionActivity extends Activity {
     @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){super.onRequestPermissionsResult(request,permissions,results);
         if(voice.permissionResult(request,results))return;
         if(settingsController!=null)settingsController.onRequestPermissionsResult(request);settingsChanged();}
-    @Override protected void onDestroy(){closing=true;modelRequests.cancelAll();if(settingsController!=null){settingsController.destroy();settingsController=null;}if(web!=null){web.removeJavascriptInterface("RpmNative");web.destroy();web=null;}live.closeAll();captureInput.shutdown();voiceWork.shutdown();work.shutdown();super.onDestroy();}
+    @Override protected void onDestroy(){closing=true;modelRequests.cancelAll();if(settingsController!=null){settingsController.destroy();settingsController=null;}if(web!=null){web.removeJavascriptInterface("RpmNative");web.destroy();web=null;}live.shutdown();captureInput.shutdown();voiceWork.shutdown();work.shutdown();super.onDestroy();}
     private void reply(String id,Object value,String error){runOnUiThread(()->{if(!closing&&web!=null)web.evaluateJavascript("window.rpmBridgeResult("+JSONObject.quote(id)+","+(value==null?"null":value.toString())+","+(error==null?"null":JSONObject.quote(error))+")",null);});}
     final class Bridge {
         @JavascriptInterface public void diagnostic(String body){if(!closing)Diagnostics.fromJs(CompanionActivity.this,body);}

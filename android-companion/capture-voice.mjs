@@ -39,7 +39,7 @@ export function chime(AudioContextImpl=globalThis.AudioContext){
  */
 export function createVoiceMode({platform,conversationId,onChange,afterSave,onLevel=()=>{},start=startVoice,now=()=>new Date(),
  timeZone=Intl.DateTimeFormat().resolvedOptions().timeZone,doc=globalThis.document,win=globalThis.window,sound=()=>chime(),
- savedRows=()=>null,openItem=()=>{},openLive=null,preopenMs=MAX_PREOPEN_MS}){
+ savedRows=()=>null,openItem=()=>{},openLive=null,preopenMs=MAX_PREOPEN_MS,clock=()=>Date.now()}){
  let live=null,shown=null,session=null,call=null,calling=false,failure=null,failureFace=null,saveProblem=null;
  let saved=[],liveRows=new Map(),heard={request:0,text:''},moment={n:0,kind:null};
  const telegram=telegramLink({action:(name,payload)=>platform.action(name,payload)});
@@ -54,7 +54,10 @@ export function createVoiceMode({platform,conversationId,onChange,afterSave,onLe
  const telegramChecked=Promise.race([telegramKnown.then(()=>{}),new Promise(r=>setTimeout(r,TELEGRAM_WAIT_MS))]);
  const changed=()=>{const key=JSON.stringify([live,failure,saved.length,[...liveRows],heard,moment.n]);if(key===shown)return;shown=key;onChange();};
  openLive??=nativeLive({action:(name,payload)=>platform.action(name,payload),win});
- let pre=null,preopenSpent=false;
+ let pre=null,preopenSpent=false,paused=false,lastOpen=-Infinity;
+ /** Java opens at most one session every 3 s (`VoiceToken.GAP_MS`); an open soon after another waits out the rest, plus a margin for the bridge. */
+ const GAP_MS=3000,GAP_MARGIN_MS=150;
+ const openFresh=setup=>{const since=clock()-lastOpen,after=since<GAP_MS?GAP_MS-since+GAP_MARGIN_MS:0;lastOpen=clock()+after;return openLive(setup,{after});};
  const setupAt=at=>liveSetup(new Date(at),timeZone,{data:platform.voiceData(),continuous:true,telegram:withTelegram,...voiceChoice()});
  const stop=()=>session?.stop();
  const hangUp=()=>session?.hangUp?.()??session?.stop();
@@ -101,7 +104,7 @@ export function createVoiceMode({platform,conversationId,onChange,afterSave,onLe
    await telegramChecked;
    if(doc?.visibilityState==='hidden'){dropPreopen();live=null;calling=false;changed();return;}
    let first=takePreopen();
-   const open=setup=>{if(first&&setup===first.setup){const p=first;first=null;return adopt(p);}first=null;return openLive(setup);};
+   const open=setup=>{if(first&&setup===first.setup){const p=first;first=null;return adopt(p);}first=null;return openFresh(setup);};
    session=(win?.__rpmVoiceStart??start)({continuous:true,telegram,data:()=>platform.voiceData(),timeZone,now,workletUrl:'/voice-mic-worklet.js',live:open,onLevel,onRequest:saveRequest,
     setup:()=>first?first.setup:setupAt(now().getTime()),onChange:hear});
    const result=await session.done;
@@ -122,11 +125,11 @@ export function createVoiceMode({platform,conversationId,onChange,afterSave,onLe
   * It closes after `preopenMs` with no tap and when Capture is hidden, and is not opened again until `captureOpened()`.
   */
  async function preopen(){
-  if(preopenSpent||pre||session||active())return;
+  if(preopenSpent||pre||session||active()||paused)return;
   preopenSpent=true;
   await telegramChecked;
-  if(session||active()||doc?.visibilityState==='hidden')return;
-  const at=now().getTime(),setup=setupAt(at),socket=openLive(setup);
+  if(session||active()||paused||doc?.visibilityState==='hidden')return;
+  const at=now().getTime(),setup=setupAt(at),socket=openFresh(setup);
   const p={at,setup,text:JSON.stringify(setup),socket,early:[],open:false,closed:null,timer:null,readyAt:null,startedAt:globalThis.performance?.now?.()??null};
   socket.onopen=()=>{p.open=true;};
   socket.onmessage=e=>{p.early.push(e);if(p.readyAt==null&&/"setupComplete"/.test(String(e.data)))p.readyAt=globalThis.performance?.now?.()??null;};
@@ -153,7 +156,7 @@ export function createVoiceMode({platform,conversationId,onChange,afterSave,onLe
   });
   return socket;
  }
- function background(){dropPreopen();hangUp();}
+ function background(){paused=true;dropPreopen();hangUp();}
 
  /** One Undo per ramble: it reverts the batch through the same save path, or returns why it cannot. */
  async function undo(messageId){
@@ -180,7 +183,7 @@ export function createVoiceMode({platform,conversationId,onChange,afterSave,onLe
  return {
   begin,stop,hangUp,undo,active,preopen,
   /** Capture opened again (a new arrival): the next `preopen()` may open a session. */
-  captureOpened(){preopenSpent=false;},
+  captureOpened(){preopenSpent=false;paused=false;},
   get live(){return live;},
   /** Why the last call ended badly ({phase:'failed'|'no-mic'}), or null. */
   get failure(){return failure;},

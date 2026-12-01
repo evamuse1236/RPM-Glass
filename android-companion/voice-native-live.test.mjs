@@ -52,3 +52,17 @@ test('a refused open, a missing key and a dropped socket close with a plain reas
  assert.deepEqual(reasons,['Voice is starting. Try again in a few seconds.','Connect a Gemini key in Settings to talk to RPM.','Voice needs the internet. Check the connection.']);
  assert.equal(c.readyState,3);
 });
+
+test('an open can wait before it asks Java, and a close during the wait asks nothing', async () => {
+ const r=rig();
+ const s=r.open({},{after:30});
+ await tick();
+ assert.equal(r.calls.length,0,'nothing yet');
+ await new Promise(res=>setTimeout(res,50));
+ assert.equal(r.calls.length,1);
+ const t=r.open({},{after:30});
+ t.close();
+ await new Promise(res=>setTimeout(res,50));
+ assert.equal(r.calls.length,1,'a closed socket never opens');
+ void s;
+});

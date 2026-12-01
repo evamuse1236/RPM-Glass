@@ -115,6 +115,20 @@ public class NativeLiveTest {
         }
     }
 
+    @Test public void aCloseThatArrivesBeforeTheOpenMeansNoSocketAndShutdownRefusesNewOnes()throws Exception{
+        try(MockWebServer gemini=new MockWebServer()){
+            NativeLive live=new NativeLive(new Page(),gemini.url("/ws").toString());
+            live.close(ID);
+            assertEquals(0,live.open(ID,setup(),()->KEY,10_000).length());
+            assertFalse(live.isOpen(ID));
+            assertEquals("no socket was asked for",0,gemini.getRequestCount());
+            assertTrue("the 3 s slot was not used up",VoiceToken.claim(10_001));
+            VoiceToken.resetForTest();
+            live.shutdown();
+            try{live.open("1b6c7a5e-6f39-4c1e-9d84-2b1a7c4e9f10",setup(),()->KEY,20_000);fail();}catch(IllegalStateException e){assertEquals(NativeLive.CLOSED,e.getMessage());}
+        }
+    }
+
     @Test public void theProductionEndpointIsTheV1betaLiveSocket(){
         assertTrue(NativeLive.ENDPOINT.startsWith("https://generativelanguage.googleapis.com/ws/"));
         assertTrue(NativeLive.ENDPOINT.endsWith("v1beta.GenerativeService.BidiGenerateContent"));

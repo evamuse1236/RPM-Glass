@@ -40,7 +40,15 @@ is the mint round trip (`Ttoken0` to `Ttoken1`), "Open" is tap to socket open.
 | after (with review fixes, bae3677) | warm | 0.23 s, 0.44 s, 0.46 s, 0.52 s | 0.01 s, 0.01 s, 0.01 s, 0.02 s | 0.77 s, 0.88 s, 1.03 s, 1.66 s | 2.34 s, 2.59 s, 3.25 s, 3.64 s |
 | fix 5: native Live socket (a571151) | warm | 0.23 s, 0.28 s, 0.54 s | none (no token) | 0.39 s, 0.44 s, 0.44 s | 1.03 s, 1.22 s, 1.37 s |
 | fix 5 (a571151) | cold | 0.87 s, 1.04 s | none | 1.15 s, 1.29 s | 1.75 s, 1.91 s |
-| fix 6: pre-open, Capture open 3 s first (`--preopen`) | open | 0.05 s, 0.06 s, 0.06 s, 0.07 s, 0.08 s | none | before the tap | 0.01-0.02 s after the tap (replayed); really ready 2.12 s, 2.18 s, 2.51 s before it (`Tpreready`) |
+| fix 6: pre-open, Capture open 3 s first (`--preopen`) | open | 0.05 s, 0.06 s, 0.06 s, 0.06 s, 0.07 s, 0.07 s, 0.08 s, 0.08 s | none | before the tap | 0.01-0.03 s after the tap (replayed); really ready 1.34 s, 1.52 s, 2.12 s, 2.17 s, 2.18 s, 2.51 s before it (`Tpreready`) |
+| final (cf7dfcf + LiveHttp) | warm | 0.21 s, 0.24 s | none | 0.24 s, 0.27 s | 0.84 s, 0.89 s |
+| final | cold | 1.04 s | none | 1.08 s | 1.68 s |
+
+One `--preopen` run of 9 (the first after an APK install) had no session ready at the tap: the socket opened 2.15 s
+after it and T4 came at 2.75 s; its cause was not found (guess: the first page load after an install is slow). The
+`Tpreopen` mark added after it shows later runs start the pre-open 3.0 s before the tap, as soon as Capture is drawn.
+About 1 run in 4 on every build, before and after, ended its session after request 1 ("The fake mic is not open, so the
+second clip cannot play"); those runs are left out of the table.
 
 Medians after all six fixes: Listening shown 2.97 s to 0.28 s warm, 3.74 s to 0.96 s cold (widget mic, no pre-open),
 and 0.06 s when Capture was open first; Gemini ready (T4) 2.97 s to 1.22 s warm, 3.74 s to 1.83 s cold, and before the
