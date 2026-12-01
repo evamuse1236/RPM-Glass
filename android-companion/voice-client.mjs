@@ -148,7 +148,8 @@ function startRamble({data,timeZone,setup,token,telegram=null,onChange=()=>{},on
  * The phone's open line: one Live session from the tap until hang-up, Capture hidden, or `quietMs` of quiet.
  * Gemini ends each request by itself; each request is its own ramble, saved by `onRequest(result,{index})` on its
  * final idle turn, and the next request starts from `data()` once that save resolves. Uplink audio is dropped while
- * the speaker plays. Listening shows and the chime plays at the first mic frame; audio queues (at most
+ * the speaker plays. The token and socket start with the mic, and a mic that fails ends the session and closes the
+ * socket. Listening shows and the chime plays at the first mic frame; audio queues (at most
  * `QUEUE_MAX_BYTES`) until `setupComplete`, and a failure before then says the words were not heard. `goAway` or a dropped socket saves the request in progress, waits `gapMs` and opens a new
  * session from `setup()`. `stop()` cuts RPM's speech, or hangs up when it is quiet.
  */
@@ -158,14 +159,14 @@ function startOpenLine({data,timeZone,setup,token,telegram=null,onChange=()=>{},
  const quietMs=limits.quietMs??VOICE_LIMITS.quietMs,gapMs=limits.gapMs??VOICE_LIMITS.gapMs;
  const speaker=createSpeaker(AudioContextImpl,onLevel,()=>{touch();notify();}),queue=[],backlog=[];
  let socket=null,mic=null,micContext=null,ready=false,closing=false,connectTimer=null,quietTimer=null,stale=0,resolve;
- let micLive=false,opened=false,spokeEarly=false,queued=0;
+ let micLive=false,micWired=false,opened=false,spokeEarly=false,queued=0;
  let ramble=null,count=0,saved=0,saving=null,serverBusy=false,toolsPending=false,replied=false,spoken=false,hush=false,lastMissed=false;
  const done=new Promise(r=>{resolve=r;});
- const phase=()=>!ready?(micLive&&!opened?'listening':'connecting'):speaker.ahead()?'speaking':ramble&&(replied||serverBusy)?'working':'listening';
+ const phase=()=>!ready?(micLive&&!opened?'listening':'connecting'):!micWired?'connecting':speaker.ahead()?'speaking':ramble&&(replied||serverBusy)?'working':'listening';
  const notify=()=>{if(closing)return;const st=ramble?.state;onChange({phase:phase(),heard:st?.heard??'',said:st?.said??'',changes:st?.changes??[],errors:st?.errors??[],request:count,wordsReady:false});};
  const send=m=>{if(ready&&socket?.readyState===1)socket.send(JSON.stringify(m));};
  const releaseMic=()=>{try{mic?.__rpmStop?.();}catch{}mic?.getTracks().forEach(t=>t.stop());mic=null;micContext?.close().catch(()=>{});micContext=null;};
- function touch(){if(closing||!ready)return;stale=0;clearTimeout(quietTimer);quietTimer=setTimeout(quiet,quietMs);}
+ function touch(){if(closing||!ready||!micWired)return;stale=0;clearTimeout(quietTimer);quietTimer=setTimeout(quiet,quietMs);}
  function quiet(){
   if(closing)return;
   if(speaker.ahead()||backlog.some(m=>m.toolCall)||saving||(serverBusy&&!stale++)){quietTimer=setTimeout(quiet,quietMs);return;}
@@ -260,17 +261,19 @@ function startOpenLine({data,timeZone,setup,token,telegram=null,onChange=()=>{},
  }
  function hangUp(){return end(null);}
  (async()=>{
+  connect().catch(error=>end(userMessage(error)));
   try{
    try{mic=await captureMic(media,AudioContextImpl);}
    catch(e){throw micError(e);}
    if(closing){releaseMic();return;}
    micContext=new AudioContextImpl({sampleRate:IN_RATE});
    await micContext.audioWorklet.addModule(workletUrl);
+   if(closing){releaseMic();return;}
    const node=new AudioWorkletNodeImpl(micContext,'rpm-mic');
    let firstFrame=true;
    node.port.onmessage=e=>{if(closing)return;const first=firstFrame;if(first){firstFrame=false;micLive=true;holdStage('T3');voiceMark('T3');speaker.chime();voiceMark('Tlisten');}audio(e.data);if(first)notify();};
    if(typeof mic.feed==='function')mic.feed(node.port);else micContext.createMediaStreamSource(mic).connect(node);
-   await connect();
+   micWired=true;touch();notify();
   }catch(error){
    if(error instanceof VoiceError){const text=userMessage(error);onChange({phase:'failed',heard:'',said:'',changes:[],errors:[],request:count,error:text,code:error.code});await end(text,{code:error.code});}
    else end(userMessage(error));

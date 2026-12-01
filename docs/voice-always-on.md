@@ -16,6 +16,8 @@ Reviews: Grok (code) and Terra (Live API docs), 2026-10-31; their points are fol
    session then fails before `setupComplete`, or the user hangs up after speaking but before it, the failure starts
    with "Your words were not heard." (through `userMessage`), never "Your words are saved". A reconnect after
    `goAway` still shows "Getting ready" and chimes at its `setupComplete`.
+   The token and socket start at the same time as the mic setup; a mic that fails ends the session and closes the
+   socket. The 20 s quiet timer starts only once the mic is wired.
 2. No Stop. Automatic activity detection ends each user utterance:
    `realtimeInputConfig.automaticActivityDetection = {disabled: false, endOfSpeechSensitivity: 'END_SENSITIVITY_HIGH',
    silenceDurationMs: 500}`. No `activityStart` / `activityEnd`; no 2 min talk timer. The prompt no longer says

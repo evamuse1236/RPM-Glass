@@ -371,3 +371,29 @@ test('hanging up before Gemini is ready, after speech, says the words were not h
  await quietOne.session.hangUp();
  assert.equal((await quietOne.session.done).failed,null,'no speech, nothing lost');
 });
+
+test('the token and socket start with the mic, and a mic that fails closes the socket', async () => {
+ const f=fakes();
+ let grant,deny;
+ const media={getUserMedia:()=>new Promise((r,j)=>{grant=r;deny=j;})};
+ const {session,phases}=lineWith(f,async()=>{f.log.tokens++;return {token:'t',url:'wss://live'};},{media});
+ await ticks();
+ assert.equal(f.log.tokens,1,'the token is asked before the mic is ready');
+ assert.equal(f.log.sockets.length,1,'the socket opens before the mic is ready');
+ assert.equal(phases.at(-1),'connecting','Gemini ready without a mic frame is not Listening yet');
+ deny(Object.assign(new Error('denied'),{name:'NotAllowedError'}));
+ const result=await session.done;
+ assert.equal(result.code,'no-mic');
+ assert.equal(f.socket().readyState,3,'the socket is closed');
+
+ const g=fakes();let allow;
+ const slowMic={getUserMedia:()=>new Promise(r=>{allow=r;})};
+ const ok=lineWith(g,async()=>({token:'t',url:'wss://live'}),{media:slowMic});
+ await ticks();
+ allow({getTracks:()=>[{stop:()=>{}}]});await ticks();
+ g.speak(0.2);
+ assert.equal(ok.phases.at(-1),'listening');
+ assert.equal(g.socket().audio.length,1,'once both are ready, audio goes straight out');
+ assert.equal(g.log.started,1,'one chime');
+ await ok.session.hangUp();await ok.session.done;
+});
