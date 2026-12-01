@@ -163,7 +163,7 @@ function startOpenLine({data,timeZone,setup,token,telegram=null,onChange=()=>{},
  let micLive=false,micWired=false,opened=false,spokeEarly=false,queued=0;
  let ramble=null,count=0,saved=0,saving=null,serverBusy=false,toolsPending=false,replied=false,spoken=false,hush=false,lastMissed=false;
  const done=new Promise(r=>{resolve=r;});
- const phase=()=>!ready?(micLive&&!opened?'listening':'connecting'):!micWired?'connecting':speaker.ahead()?'speaking':ramble&&(replied||serverBusy)?'working':'listening';
+ const phase=()=>!ready?(micLive&&!opened?'listening':'connecting'):!micLive?'connecting':speaker.ahead()?'speaking':ramble&&(replied||serverBusy)?'working':'listening';
  const notify=()=>{if(closing)return;const st=ramble?.state;onChange({phase:phase(),heard:st?.heard??'',said:st?.said??'',changes:st?.changes??[],errors:st?.errors??[],request:count,wordsReady:false});};
  const send=m=>{if(ready&&socket?.readyState===1)socket.send(JSON.stringify(m));};
  const releaseMic=()=>{try{mic?.__rpmStop?.();}catch{}mic?.getTracks().forEach(t=>t.stop());mic=null;micContext?.close().catch(()=>{});micContext=null;};

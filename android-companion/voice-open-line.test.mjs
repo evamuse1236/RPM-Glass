@@ -428,3 +428,14 @@ test('a plan change after the background mint gives the call a fresh token for t
  assert.deepEqual(f.log.setups[0],minted[1]);
  await mode.hangUp();await ended;
 });
+
+test('Gemini ready before the first mic frame still says Getting ready', async () => {
+ const f=fakes();
+ const {session,phases}=lineWith(f,async()=>({token:'t',url:'wss://live'}));
+ await ticks();
+ assert.ok(phases.length>0);
+ assert.equal(phases.at(-1),'connecting','no Listening until a frame arrives');
+ f.speak(0.2);
+ assert.equal(phases.at(-1),'listening');
+ await session.hangUp();await session.done;
+});

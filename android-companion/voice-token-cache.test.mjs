@@ -51,7 +51,7 @@ test('a tap waits out the token gap since the last mint', async () => {
  r.cache.prefetch(build(r));
  r.advance(1000);r.plan.v=2;
  await r.cache.take(build(r),{});
- assert.deepEqual(r.slept,[2000],'waits until 3 s after the background mint');
+ assert.deepEqual(r.slept,[3000],'waits 3 s from when the background mint settled (Java claims it in between)');
  r.cache.prefetch(build(r));
  assert.equal(r.minted.length,2,'no background mint inside the gap');
 });
@@ -70,4 +70,18 @@ test('the page gap and lifetime fit the Java token rules', async () => {
  const {TOKEN_GAP_MS}=await import('./voice-token-cache.mjs');
  assert.equal(Number(/GAP_MS=(\d+)/.exec(java)[1]),TOKEN_GAP_MS,'same gap as VoiceToken.GAP_MS');
  assert.ok(TOKEN_CACHE_MS<Number(/newSessionExpireTime",iso\(now\+(\d+)_?(\d*)L\)/.exec(java).slice(1).join('')),'used before the token can no longer open a session');
+});
+
+test('a dropped background mint that is still running is waited for before the gap is counted', async () => {
+ let now=1000,finish;const minted=[],slept=[];
+ const cache=createTokenCache({clock:()=>now,gapMs:3000,sleep:async ms=>{slept.push(ms);now+=ms;},
+  mint:setup=>{minted.push(setup);if(minted.length===1)return new Promise(r=>{finish=()=>r({token:'t1',url:'u'});});return Promise.resolve({token:`t${minted.length}`,url:'u'});}});
+ let plan=1;
+ cache.prefetch(at=>({at,plan}));
+ plan=2;
+ const tap=cache.take(at=>({at,plan}),{plan:2});
+ await new Promise(r=>setTimeout(r,0));now+=1500;finish();
+ const access=await tap;
+ assert.equal(access.token,'t2');
+ assert.deepEqual(slept,[3000],'the gap counts from when Java took the first mint');
 });

@@ -247,8 +247,9 @@ export function mountCapture(platform){
   formNow();
   startVoiceWhenReady();
  }
- let voiceWaiting=false;
- function startVoiceWhenReady(){if(!voiceWaiting||!s.state||s.busy)return;voiceWaiting=false;queueMicrotask(voice);}
+ // A tap waits at most 5 s, and never past Capture being hidden, so voice never opens long after the tap.
+ const VOICE_WAIT_MS=5000;let voiceWaiting=0;
+ function startVoiceWhenReady(){if(!voiceWaiting)return;if(Date.now()-voiceWaiting>VOICE_WAIT_MS){voiceWaiting=0;return;}if(!s.state||s.busy)return;voiceWaiting=0;queueMicrotask(voice);}
  const replying=()=>!!(answerDraft()||latest()?.clarification?.open||s.focusedDraftId);
  const formNow=()=>forming.update(message.value,{enabled:!!s.state?.aiEnabled,visible:!!s.state&&s.view==='chat'&&!s.listening&&!voiceMode.active()&&!replying()});
  function settle(cardRequest,morphed){
@@ -284,12 +285,12 @@ export function mountCapture(platform){
   onVoice:orbTap(voiceMode,voice),
  });
  // The widget mic can arrive before Capture has its data, or while a turn runs: the tap waits, and render() starts it.
- window.rpmStartVoice=()=>{if(window.__rpmVoiceHoldStart)return;voiceWaiting=true;setView('chat');startVoiceWhenReady();};
+ window.rpmStartVoice=()=>{if(window.__rpmVoiceHoldStart)return;voiceWaiting=Date.now();setView('chat');startVoiceWhenReady();};
  if(window.rpmPendingVoice){delete window.rpmPendingVoice;window.rpmStartVoice();}
  window.addEventListener('rpm-calendar-ready',()=>{if(s.state&&!s.busy&&s.view==='chat'&&content.querySelector('.answer'))render();});
  // A Live token minted ahead saves its round trip on the next voice tap; it lasts 45 s, so it is minted again on return.
  const prefetchVoice=()=>{if(s.state&&platform.hasGeminiKey?.())voiceMode.prefetch().catch(()=>{});};
- document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')prefetchVoice();});
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')voiceWaiting=0;else prefetchVoice();});
  window.rpmHandleBack=()=>{
   if(sheet.close())return true;
   if(chips.closeTray())return true;

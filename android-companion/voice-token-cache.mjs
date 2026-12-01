@@ -25,7 +25,7 @@ export function createTokenCache({mint,clock=()=>Date.now(),ttlMs=TOKEN_CACHE_MS
   const entry=held;held=null;
   if(entry&&fresh(entry)&&JSON.stringify(build(entry.at))===entry.text){
    try{const access=await entry.promise;if(fresh(entry))return {...access,setup:entry.setup};}catch{}
-  }
+  }else if(entry){try{await entry.promise;}catch{}}
   const wait=gapMs-(clock()-last);
   if(wait>0)await sleep(wait);
   last=clock();

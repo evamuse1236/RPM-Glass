@@ -91,3 +91,10 @@ test('voice starts cold without polling, decrypting or waiting on the shared poo
   assert.doesNotMatch(capture, /rpmStartVoice\(tries/, 'no 200 ms poll');
   assert.match(capture, /startVoiceWhenReady\(\)/, 'a waiting voice tap starts when Capture is ready');
 });
+
+test('a widget voice tap that waits expires after 5 s and when Capture is hidden', () => {
+  const capture = read('android-companion/capture-app.mjs');
+  assert.match(capture, /VOICE_WAIT_MS=5000/);
+  assert.match(capture, /Date\.now\(\)-voiceWaiting>VOICE_WAIT_MS/);
+  assert.match(capture, /visibilityState==='hidden'\)voiceWaiting=0/);
+});
