@@ -25,6 +25,31 @@ Always-on voice (`docs/voice-always-on.md`), `voice-time --session two`, emulato
 | cold | 5.86 s | 2.34 s | 2.35 s | 6.28 s | 3.05 s | 0.32 s | 0.33 s | 6.46 s | 1.17 s | 3 |
 | warm | 4.32 s | 3.00 s | 3.01 s | 7.00 s | 3.79 s | 0.19 s | 0.20 s | 6.17 s | 1.01 s | 3 |
 
+### Faster start (2026-12-01, branch `perf/voice-start-latency`)
+
+`voice-time --session two` on the shared emulator, fake mic, gauntlet seed; each cell is one run (measured). "Listening
+shown" is the new `Tlisten` mark (the first mic frame); before this change the orb said Listening only at T4. "Token"
+is the mint round trip (`Ttoken0` to `Ttoken1`), "Open" is tap to socket open.
+
+| Build | Start | Listening shown | Token | Open | T4 (Gemini ready) |
+|---|---|---|---|---|---|
+| before (main 8c1aec3) | cold | 3.55 s, 3.92 s | 0.45 s, 0.49 s | 1.80 s, 2.31 s | 3.55 s, 3.92 s |
+| before (main 8c1aec3) | warm | 2.56 s, 2.97 s, 3.05 s | 0.41 s, 0.41 s, 1.00 s | 1.17 s, 1.20 s, 1.21 s | 2.56 s, 2.97 s, 3.05 s |
+| after (fixes 1-3, 9d57fb5) | cold | 0.81 s, 0.82 s | 0.47 s, 0.50 s | 1.79 s, 1.82 s | 3.20 s, 3.50 s |
+| after (9d57fb5) | warm | 0.42 s | 0.01 s (cached) | 0.67 s | 2.50 s |
+| after (with review fixes, bae3677) | warm | 0.23 s, 0.44 s, 0.46 s, 0.52 s | 0.01 s, 0.01 s, 0.01 s, 0.02 s | 0.77 s, 0.88 s, 1.03 s, 1.66 s | 2.34 s, 2.59 s, 3.25 s, 3.64 s |
+
+Medians: warm Listening shown 2.97 s to 0.45 s; cold 3.74 s to 0.82 s. T4 warm 2.97 s to 2.92 s, cold 3.74 s to
+3.35 s: the cached token and the parallel connect take about 0.4-0.5 s off socket open, but Gemini then needs 1.5-2 s
+from socket open to `setupComplete` (the ~18 KB setup), which this branch does not change. Cold "Token" stays 0.5 s:
+the tap arrives before Capture's own background mint can finish (inferred).
+
+Not latency: every run on both builds counted 2 benign log lines (Chromium seed signature, IME callback) and a
+`receiptRight` false on the gauntlet seed (the receipt words check), so `voice-time` exits 1 on both builds. The
+emulator's GPU host crashed (`gfxstream ... null ctx` in emulator.log) after 2 to 3 sessions in a row, 3 times;
+each relaunch needed the Gemini key typed again. The vault entry `gemini` has a stray leading `i` (54 chars,
+starts `iAQ`); `gemini-api` is the working key.
+
 The receipt waits for the idle `turnComplete`, which arrives about 5 s after the first spoken audio.
 
 Round 1's early receipt swap broke the rule that RPM's sentence streams into the live card; round 2 keeps the
