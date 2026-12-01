@@ -57,6 +57,11 @@ public class VoiceTokenTest {
         assertFalse(read[0]);
     }
 
+    @Test public void aKeyThatCannotBeReadGivesAPlainSentence()throws Exception{
+        try{VoiceToken.mint(()->{throw new javax.crypto.AEADBadTagException("Tag mismatch");},setup(),"http://127.0.0.1:1/",0);fail();}
+        catch(IllegalStateException e){assertEquals("The Gemini key could not be read. Connect it again in Settings.",e.getMessage());}
+    }
+
     @Test public void setupChecksRefuseSizeFieldsAndModalities()throws Exception{
         assertEquals("Voice setup is missing.",rejection(null));
         assertEquals("Voice setup is missing.",rejection("text"));

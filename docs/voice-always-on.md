@@ -22,6 +22,10 @@ Reviews: Grok (code) and Terra (Live API docs), 2026-10-31; their points are fol
    key exists (`voice-token-cache.mjs`). The tap uses it when it is under 45 s old and the setup built for its mint
    time is unchanged (plan, voice, persona, Telegram), and the socket sends the setup that token locks. Otherwise the
    tap mints a fresh one after `VoiceToken.GAP_MS`. A token is used once; a reconnect always mints a new one.
+   Cold start: the widget's `rpmStartVoice` waits for Capture's data (or a running turn) and `render()` starts it, with
+   no 200 ms poll. `GeminiKey.has` only checks the saved preference (no decrypt); a key that cannot be read fails at
+   mint with "The Gemini key could not be read." `voiceToken` and `micAccess` run on their own Java thread, away from
+   the 2-thread pool that load, save and model calls share.
 2. No Stop. Automatic activity detection ends each user utterance:
    `realtimeInputConfig.automaticActivityDetection = {disabled: false, endOfSpeechSensitivity: 'END_SENSITIVITY_HIGH',
    silenceDurationMs: 500}`. No `activityStart` / `activityEnd`; no 2 min talk timer. The prompt no longer says

@@ -27,11 +27,13 @@ public class CompanionActivity extends Activity {
     private FrameLayout root;private int insetTop=0,insetBottom=0,insetLeft=0,insetRight=0,systemBottom=0;
     private final ExecutorService work=Executors.newFixedThreadPool(2);
     private final ExecutorService captureInput=Executors.newSingleThreadExecutor();
+    // Voice gets its own thread so a cold start's load, save and model warm-up never queue the token mint.
+    private final ExecutorService voiceWork=Executors.newSingleThreadExecutor();
     private final Runnable syncRefresh=()->{if(!closing&&web!=null)web.evaluateJavascript("window.rpmPhoneRefresh?.()",null);};
     void syncChanged(){syncRefresh.run();}
     private final ModelRequests modelRequests=new ModelRequests();private final ModelGateway models=new ModelGateway(this);
     @Override public void onCreate(Bundle saved){super.onCreate(saved);expanded=saved!=null&&saved.getBoolean("expanded");getWindow().setBackgroundDrawableResource(android.R.color.transparent);getWindow().clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
-        if(!planning())work.execute(()->{models.warm();if(GeminiKey.has(this))VoiceToken.warm();});
+        if(!planning()){work.execute(models::warm);if(GeminiKey.has(this))voiceWork.execute(VoiceToken::warm);}
         if(planning()){expanded=true;getWindow().setBackgroundDrawableResource(R.color.rpm_surface);}
         web=new WebView(this);if(!planning())web.setAlpha(0);web.setBackgroundColor(planning()?getColor(R.color.rpm_surface):Color.TRANSPARENT);WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);s.setMediaPlaybackRequiresUserGesture(true);s.setSupportMultipleWindows(false);s.setJavaScriptCanOpenWindowsAutomatically(false);s.setSafeBrowsingEnabled(true);applyTextScale();
         settingsController=new CompanionSettingsController(this,this::settingsChanged);
@@ -100,7 +102,7 @@ public class CompanionActivity extends Activity {
     @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){super.onRequestPermissionsResult(request,permissions,results);
         if(voice.permissionResult(request,results))return;
         if(settingsController!=null)settingsController.onRequestPermissionsResult(request);settingsChanged();}
-    @Override protected void onDestroy(){closing=true;modelRequests.cancelAll();if(settingsController!=null){settingsController.destroy();settingsController=null;}if(web!=null){web.removeJavascriptInterface("RpmNative");web.destroy();web=null;}captureInput.shutdown();work.shutdown();super.onDestroy();}
+    @Override protected void onDestroy(){closing=true;modelRequests.cancelAll();if(settingsController!=null){settingsController.destroy();settingsController=null;}if(web!=null){web.removeJavascriptInterface("RpmNative");web.destroy();web=null;}captureInput.shutdown();voiceWork.shutdown();work.shutdown();super.onDestroy();}
     private void reply(String id,Object value,String error){runOnUiThread(()->{if(!closing&&web!=null)web.evaluateJavascript("window.rpmBridgeResult("+JSONObject.quote(id)+","+(value==null?"null":value.toString())+","+(error==null?"null":JSONObject.quote(error))+")",null);});}
     final class Bridge {
         @JavascriptInterface public void diagnostic(String body){if(!closing)Diagnostics.fromJs(CompanionActivity.this,body);}
@@ -127,6 +129,11 @@ public class CompanionActivity extends Activity {
                 modelId=p.optString("requestId",id);
                 request=("model".equals(action)||"decision".equals(action))?modelRequests.register(modelId):null;
             }catch(Exception e){reply(id,null,e.getMessage());return;}
+            switch(action){
+                case "voiceToken":case "micAccess":voiceWork.execute(()->{BridgeCallRecord log=new BridgeCallRecord(action,p);try{Object result=voice.invoke(action,p);log.result(result);reply(id,result,null);}
+                    catch(Exception e){reply(id,null,log.fail(e));}finally{log.record(CompanionActivity.this,id,modelId);}});return;
+                default:break;
+            }
             work.execute(()->{BridgeCallRecord log=new BridgeCallRecord(action,p);try{Object result;
                 switch(action){
                     case "load":result=CompanionStore.loadReply(CompanionActivity.this,p,phoneStatus());break;
@@ -136,7 +143,7 @@ public class CompanionActivity extends Activity {
                     case "legacyEntries":result=LegacyImport.read(CompanionActivity.this);break;
                     case "legacyImported":LegacyImport.markDone(CompanionActivity.this);result=new JSONObject();break;
                     case "dictate":runOnUiThread(()->voice.dictate(id));return;
-                    case "voiceToken":case "micAccess":case "micSettings":case "telegram":result=voice.invoke(action,p);break;
+                    case "micSettings":case "telegram":result=voice.invoke(action,p);break;
                     case "haptic":runOnUiThread(()->{if(!closing&&web!=null)web.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);});result=new JSONObject();break;
                     case "keyboard":runOnUiThread(()->{if(closing||web==null)return;web.requestFocus();((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showSoftInput(web,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);});result=new JSONObject();break;
                     case "appSettings":result=settingsController.read();break;

@@ -34,7 +34,8 @@ test('the voice token is minted only in Java, with checks before the key', () =>
   const mint = token.slice(token.indexOf('static JSONObject mint('));
   assert.ok(mint.indexOf('check(rawSetup)') < mint.indexOf('keys.call()'), 'the setup is checked before the key is read');
   assert.match(java('CompanionVoice'), /case "voiceToken":return VoiceToken\.mint\(\(\)->GeminiKey\.get\(/);
-  assert.match(java('CompanionActivity'), /case "voiceToken":case "micAccess":case "micSettings":case "telegram":result=voice\.invoke\(action,p\)/);
+  assert.match(java('CompanionActivity'), /case "voiceToken":case "micAccess":voiceWork\.execute\(\(\)->\{BridgeCallRecord log=new BridgeCallRecord\(action,p\);try\{Object result=voice\.invoke\(action,p\)/);
+  assert.match(java('CompanionActivity'), /case "micSettings":case "telegram":result=voice\.invoke\(action,p\)/);
   assert.match(java('CompanionVoice'), /case "telegram":return TelegramBridge\.call\(p,BuildConfig\.TELEGRAM_BRIDGE\);/);
 });
 
@@ -75,4 +76,18 @@ test('the mic permission prompt does not stop the ramble that asked for it', () 
   const pause = java('CompanionActivity').match(/protected void onPause\(\)\{([^\n]*)/)?.[1] ?? '';
   assert.match(pause, /!voice\.asking\(\)[^;]*rpmVoiceBackground/, 'onPause skips the background stop while Android asks for the mic');
   assert.match(java('CompanionVoice'), /boolean asking\(\)\{return pendingMic!=null;\}/);
+});
+
+test('voice starts cold without polling, decrypting or waiting on the shared pool', () => {
+  const keyHas = java('GeminiKey').match(/static boolean has\(Context c\)\{([^\n]*)\}/)?.[1] ?? '';
+  assert.match(keyHas, /\.contains\(PREF\)/, 'GeminiKey.has checks the preference');
+  assert.doesNotMatch(keyHas, /get\(|Cipher/, 'GeminiKey.has never decrypts');
+  const activity = java('CompanionActivity');
+  assert.match(activity, /voiceWork=Executors\.newSingleThreadExecutor\(\)/, 'voice has its own thread');
+  assert.match(activity, /case "voiceToken":case "micAccess":voiceWork\.execute/, 'the token is minted off the shared pool');
+  assert.match(activity, /voiceWork\.execute\(VoiceToken::warm\)/, 'the Gemini warm-up runs on the voice thread');
+  assert.match(activity, /voiceWork\.shutdown\(\)/);
+  const capture = read('android-companion/capture-app.mjs');
+  assert.doesNotMatch(capture, /rpmStartVoice\(tries/, 'no 200 ms poll');
+  assert.match(capture, /startVoiceWhenReady\(\)/, 'a waiting voice tap starts when Capture is ready');
 });

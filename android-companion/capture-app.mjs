@@ -245,7 +245,10 @@ export function mountCapture(platform){
   for(const b of content.querySelectorAll('button'))if(!b.closest('.view-head'))b.disabled=s.busy;
   $('send').disabled=s.busy||voiceMode.active();composer.voice({phase:phase??voiceMode.failure?.phase??null,listening:s.listening,busy:s.busy,moment:voiceMode.moment});
   formNow();
+  startVoiceWhenReady();
  }
+ let voiceWaiting=false;
+ function startVoiceWhenReady(){if(!voiceWaiting||!s.state||s.busy)return;voiceWaiting=false;queueMicrotask(voice);}
  const replying=()=>!!(answerDraft()||latest()?.clarification?.open||s.focusedDraftId);
  const formNow=()=>forming.update(message.value,{enabled:!!s.state?.aiEnabled,visible:!!s.state&&s.view==='chat'&&!s.listening&&!voiceMode.active()&&!replying()});
  function settle(cardRequest,morphed){
@@ -280,7 +283,8 @@ export function mountCapture(platform){
   onInput:text=>{rememberComposer(text);formNow();if(s.state&&!s.busy&&$('status').textContent&&!$('status').classList.contains('error'))status('');},
   onVoice:orbTap(voiceMode,voice),
  });
- window.rpmStartVoice=(tries=25)=>{if(window.__rpmVoiceHoldStart)return;setView('chat');if((s.busy||!s.state)&&tries>0){setTimeout(()=>window.rpmStartVoice(tries-1),200);return;}voice();};
+ // The widget mic can arrive before Capture has its data, or while a turn runs: the tap waits, and render() starts it.
+ window.rpmStartVoice=()=>{if(window.__rpmVoiceHoldStart)return;voiceWaiting=true;setView('chat');startVoiceWhenReady();};
  if(window.rpmPendingVoice){delete window.rpmPendingVoice;window.rpmStartVoice();}
  window.addEventListener('rpm-calendar-ready',()=>{if(s.state&&!s.busy&&s.view==='chat'&&content.querySelector('.answer'))render();});
  // A Live token minted ahead saves its round trip on the next voice tap; it lasts 45 s, so it is minted again on return.

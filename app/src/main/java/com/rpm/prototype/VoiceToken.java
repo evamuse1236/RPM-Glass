@@ -82,7 +82,8 @@ final class VoiceToken {
     /** {token,url} for a checked setup, or {missingKey:true} when the phone has no Gemini key. The key is read only after the setup passes. */
     static JSONObject mint(java.util.concurrent.Callable<String> keys,Object rawSetup,String endpoint,long now)throws Exception{
         JSONObject setup=check(rawSetup);
-        String key=keys.call();
+        String key;
+        try{key=keys.call();}catch(Exception e){throw new IllegalStateException("The Gemini key could not be read. Connect it again in Settings.");}
         if(key==null||key.isEmpty())return new JSONObject().put("missingKey",true);
         if(!claim(now))throw new IllegalStateException("Voice is starting. Try again in a few seconds.");
         Request request=new Request.Builder().url(endpoint).header("x-goog-api-key",key).post(RequestBody.create(body(setup,now).toString(),MediaType.get("application/json"))).build();
