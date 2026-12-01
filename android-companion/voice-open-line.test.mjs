@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {freshStore} from '../chat-prototype/companion-state.mjs';
 import {editPlan} from './planner-state.mjs';
-import {startVoice,pcm16} from './voice-client.mjs';
+import {startVoice,pcm16,QUEUE_MAX_BYTES,NOT_HEARD} from './voice-client.mjs';
 import {createRamble} from './voice-turn.mjs';
 import {liveSetup,OPEN_LINE_DETECTION} from './voice-tools.mjs';
 import {createVoiceMode,MISSED} from './capture-voice.mjs';
@@ -21,7 +21,7 @@ const idle={serverContent:{turnComplete:true,interactionStatus:'IDLE'}};
 const voice=(text='')=>({serverContent:{outputTranscription:{text},modelTurn:{parts:[{inlineData:{mimeType:'audio/pcm;rate=24000',data:pcm16(new Float32Array(2400))}}]}}});
 
 function fakes(){
- const log={sockets:[],tokens:0,setups:[],minted:[],stopped:0,contexts:[]};
+ const log={sockets:[],tokens:0,setups:[],minted:[],stopped:0,started:0,contexts:[]};
  class Socket{
   constructor(url){this.url=url;this.readyState=0;this.sent=[];log.sockets.push(this);setTimeout(()=>{this.readyState=1;this.onopen?.();},0);}
   send(text){const m=JSON.parse(text);if(m.setup){log.setups.push(m.setup);setTimeout(()=>this.serve({setupComplete:{}}),0);}else this.sent.push(m);}
@@ -34,7 +34,7 @@ function fakes(){
   constructor(){this.currentTime=0;this.destination={};this.audioWorklet={addModule:async()=>{}};log.contexts.push(this);}
   createMediaStreamSource(){return {connect:()=>{}};}
   createBuffer(_c,length){return {duration:length/24000,copyToChannel:()=>{}};}
-  createBufferSource(){return {connect:()=>{},start:()=>{},stop:()=>{log.stopped++;}};}
+  createBufferSource(){return {connect:()=>{},start:()=>{log.started++;},stop:()=>{log.stopped++;}};}
   close(){return Promise.resolve();}
  }
  class Node{constructor(){fakes.node=this;this.port={};}}
@@ -294,4 +294,80 @@ test('the website keeps one ramble per press: manual turns, its own prompt, and 
  const web=fs.readFileSync(new URL('../web/app/voice-capture.mjs',import.meta.url),'utf8');
  assert.doesNotMatch(web,/continuous/);
  assert.match(web,/liveSetup\(new Date\(\), timeZone\)/);
+});
+
+function lineWith(f,token,extra={}){
+ const phases=[];
+ const session=startVoice({...f.options,continuous:true,data:()=>day(),timeZone:TZ,now:()=>NOW,setup:()=>liveSetup(NOW,TZ,{continuous:true}),
+  token,onChange:st=>phases.push(st.phase),limits:{connectMs:1000,quietMs:5000,gapMs:5},...extra});
+ return {session,phases};
+}
+const held=()=>{let release,fail;const gate=new Promise((r,j)=>{release=r;fail=j;});return {gate,release:()=>release({token:'t',url:'wss://live'}),fail};};
+
+test('the first mic frame says Listening and chimes before Gemini is ready; the words said meanwhile are sent once it is', async () => {
+ const f=fakes(),t=held();
+ const {session,phases}=lineWith(f,()=>t.gate);
+ await ticks();
+ assert.notEqual(phases.at(-1),'listening','no Listening before the mic records');
+ f.speak(0.2);
+ assert.equal(phases.at(-1),'listening','Listening at the first mic frame');
+ assert.equal(f.log.started,1,'the chime plays with it');
+ f.speak(0.2);
+ t.release();await ticks();
+ assert.equal(f.socket().audio.length,2,'the queued words are sent after setupComplete');
+ assert.equal(f.log.started,1,'one chime, not a second at setupComplete');
+ await session.hangUp();await session.done;
+});
+
+test('the words queued before Gemini is ready are capped at 2 MB', async () => {
+ const f=fakes(),t=held();
+ const {session}=lineWith(f,()=>t.gate,{limits:{connectMs:5000,quietMs:5000,gapMs:5}});
+ await ticks();
+ const loud=new Float32Array(16000).fill(0.2);
+ for(let i=0;i<80;i++)fakes.node.port.onmessage({data:loud});
+ t.release();await ticks();
+ const sent=f.socket().audio.reduce((n,m)=>n+m.realtimeInput.audio.data.length,0);
+ assert.ok(sent>0&&sent<=QUEUE_MAX_BYTES,`sent ${sent} bytes`);
+ assert.equal(QUEUE_MAX_BYTES,2*1024*1024);
+ await session.hangUp();await session.done;
+});
+
+test('a connection that fails after Listening tells the user their words were not heard', async () => {
+ const f=fakes(),t=held();
+ const {session}=lineWith(f,()=>t.gate);
+ await ticks();
+ f.speak(0.2);
+ t.fail(new Error('Voice needs the internet. Check the connection.'));
+ const result=await session.done;
+ assert.equal(result.failed,`${NOT_HEARD} Voice needs the internet. Check the connection.`);
+ assert.match(NOT_HEARD,/not heard/);
+
+ const g=fakes(),slow=held();
+ const late=lineWith(g,()=>slow.gate,{limits:{connectMs:30,quietMs:5000,gapMs:5}});
+ await ticks();g.speak(0.2);
+ assert.match((await late.session.done).failed,/^Your words were not heard\. Voice could not connect/);
+
+ const h=fakes(),closed=held();
+ const drop=lineWith(h,()=>closed.gate);
+ await ticks();h.speak(0.2);
+ h.options.WebSocketImpl.prototype.send=function(){};
+ closed.release();await ticks();
+ h.socket().readyState=3;h.socket().onclose();
+ const dropped=await drop.session.done;
+ assert.match(dropped.failed,/^Your words were not heard\./);
+ assert.doesNotMatch(dropped.failed,/saved/,'never says the words are saved when they were not sent');
+});
+
+test('hanging up before Gemini is ready, after speech, says the words were not heard', async () => {
+ const f=fakes(),t=held();
+ const {session}=lineWith(f,()=>t.gate);
+ await ticks();
+ f.speak(0.2);
+ await session.hangUp();
+ assert.equal((await session.done).failed,NOT_HEARD);
+ const g=fakes(),u=held();
+ const quietOne=lineWith(g,()=>u.gate);
+ await ticks();g.speak(0.01);
+ await quietOne.session.hangUp();
+ assert.equal((await quietOne.session.done).failed,null,'no speech, nothing lost');
 });

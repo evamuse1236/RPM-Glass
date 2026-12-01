@@ -10,7 +10,12 @@ Reviews: Grok (code) and Terra (Live API docs), 2026-10-31; their points are fol
 ## Behaviour (phone, `continuous: true`)
 
 1. The widget mic tap (or the Capture mic) opens one Live session. The mic records from the tap; audio is queued until
-   `setupComplete`, then sent (already true). The setup is built from the loaded store (keep the `/api/state` wait).
+   `setupComplete`, then sent. The setup is built from the loaded store (keep the `/api/state` wait).
+   Changed 2026-12-01: the orb says "Listening" and the chime plays at the first mic frame (T3), not at
+   `setupComplete` (T4). The queue holds at most 2 MB (`QUEUE_MAX_BYTES`, about 48 s; later audio is dropped). If the
+   session then fails before `setupComplete`, or the user hangs up after speaking but before it, the failure starts
+   with "Your words were not heard." (through `userMessage`), never "Your words are saved". A reconnect after
+   `goAway` still shows "Getting ready" and chimes at its `setupComplete`.
 2. No Stop. Automatic activity detection ends each user utterance:
    `realtimeInputConfig.automaticActivityDetection = {disabled: false, endOfSpeechSensitivity: 'END_SENSITIVITY_HIGH',
    silenceDurationMs: 500}`. No `activityStart` / `activityEnd`; no 2 min talk timer. The prompt no longer says

@@ -149,7 +149,7 @@ With a path (e.g. files/companion.json): prints {ok, path, json} when JSON parse
 Opens Capture the way the home widget mic does (com.rpm.widget.voice), feeds a fixture clip through the fake mic into one
 open Live session, waits for its receipt, then taps the Hang up orb. Per request it prints the time from the end of the
 clip (speechEnd#n) to the first tool call (T7#n), the change on screen (Trow#n), the receipt (T8#n) and the first
-spoken audio (T9#n), plus tap to Gemini listening (T4).
+spoken audio (T9#n), plus tap to Listening shown (Tlisten: the first mic frame) and tap to Gemini listening (T4).
 --session two plays time, then two-tasks after the first receipt, in the same session.
 --clip plays your own WAV files in order in one open session (paths absolute or relative to the repo), for phrases with no
 fixture. Each must be 16 kHz mono 16-bit PCM; other formats are refused. A sibling <name>.json (like fixtures/voice) gives the
