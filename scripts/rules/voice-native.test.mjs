@@ -27,16 +27,22 @@ test('the Gemini key lives apart from the OpenRouter key and is redacted', () =>
   assert.doesNotMatch(read('android-companion/settings.mjs'), /GeminiKey\.get|geminiKey\b(?!\w)/, 'the page sees only hasGeminiKey');
 });
 
-test('the voice token is minted only in Java, with checks before the key', () => {
-  const token = java('VoiceToken');
-  assert.match(token, /x-goog-api-key/);
-  assert.doesNotMatch(token, /\?key=|Log\./, 'the key goes in a header and nothing is logged');
-  const mint = token.slice(token.indexOf('static JSONObject mint('));
-  assert.ok(mint.indexOf('check(rawSetup)') < mint.indexOf('keys.call()'), 'the setup is checked before the key is read');
-  assert.match(java('CompanionVoice'), /case "voiceToken":return VoiceToken\.mint\(\(\)->GeminiKey\.get\(/);
-  assert.match(java('CompanionActivity'), /case "voiceToken":case "micAccess":voiceWork\.execute\(\(\)->\{BridgeCallRecord log=new BridgeCallRecord\(action,p\);try\{Object result=voice\.invoke\(action,p\)/);
+test('the phone opens Gemini Live only in Java, with the setup checked before the key is read', () => {
+  const live = java('NativeLive');
+  assert.match(live, /header\("x-goog-api-key",key\)/);
+  assert.doesNotMatch(live, /\?key=|Log\./, 'the key goes in a header and nothing is logged');
+  const open = live.slice(live.indexOf('JSONObject open('));
+  assert.ok(open.indexOf('VoiceToken.check(rawSetup)') < open.indexOf('keys.call()'), 'the setup is checked before the key is read');
+  assert.ok(open.indexOf('VoiceToken.claim(now)') > 0, 'at most one session every GAP_MS');
+  assert.match(live, /SENDABLE=Set\.of\("realtimeInput","toolResponse"\)/, 'the page cannot send a setup of its own');
+  assert.doesNotMatch(java('VoiceToken'), /auth_tokens|static JSONObject mint\(/, 'no ephemeral token on the phone');
+  assert.doesNotMatch(java('CompanionVoice'), /voiceToken/);
+  assert.match(java('CompanionActivity'), /case "liveOpen":case "micAccess":voiceWork\.execute\(\(\)->\{BridgeCallRecord log=new BridgeCallRecord\(action,p\);try\{Object result="liveOpen"\.equals\(action\)\?live\.open\(p\.optString\("id",null\),p\.opt\("setup"\),\(\)->GeminiKey\.get\(/);
   assert.match(java('CompanionActivity'), /case "micSettings":case "telegram":result=voice\.invoke\(action,p\)/);
   assert.match(java('CompanionVoice'), /case "telegram":return TelegramBridge\.call\(p,BuildConfig\.TELEGRAM_BRIDGE\);/);
+  const page = read('android-companion/capture-voice.mjs');
+  assert.match(page, /live:openLive/, 'phone voice uses the native socket');
+  assert.doesNotMatch(page, /voiceToken/);
 });
 
 test('the WebView mic is granted only through MicGrant', () => {
@@ -84,7 +90,7 @@ test('voice starts cold without polling, decrypting or waiting on the shared poo
   assert.doesNotMatch(keyHas, /get\(|Cipher/, 'GeminiKey.has never decrypts');
   const activity = java('CompanionActivity');
   assert.match(activity, /voiceWork=Executors\.newSingleThreadExecutor\(\)/, 'voice has its own thread');
-  assert.match(activity, /case "voiceToken":case "micAccess":voiceWork\.execute/, 'the token is minted off the shared pool');
+  assert.match(activity, /case "liveOpen":case "micAccess":voiceWork\.execute/, 'the session opens off the shared pool');
   assert.match(activity, /voiceWork\.execute\(VoiceToken::warm\)/, 'the Gemini warm-up runs on the voice thread');
   assert.match(activity, /voiceWork\.shutdown\(\)/);
   const capture = read('android-companion/capture-app.mjs');

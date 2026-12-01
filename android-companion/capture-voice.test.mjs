@@ -99,8 +99,8 @@ test('a mic Android refuses shows the no-mic card, with Settings only when Andro
 test('a phone with no Gemini key gets a failed card that says how to connect one', async () => {
  const platform=phone(day().data);
  platform.action=async()=>({missingKey:true});
- const start=({token})=>({stop(){},cancel(){},done:token({}).then(()=>({}),error=>{throw error;})});
- const {voice}=mode(platform,start);
+ const start=({live})=>{const socket=live({});return {stop(){},cancel(){},done:new Promise(r=>{socket.onclose=e=>r({failed:e.reason});})};};
+ const {voice}=mode(platform,start,{win:{}});
  await voice.begin();
  assert.deepEqual(voice.failure,{phase:'failed',error:NO_KEY});
 });

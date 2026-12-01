@@ -23,7 +23,7 @@ const voice=(text='')=>({serverContent:{outputTranscription:{text},modelTurn:{pa
 function fakes(){
  const log={sockets:[],tokens:0,setups:[],minted:[],stopped:0,started:0,contexts:[]};
  class Socket{
-  constructor(url){this.url=url;this.readyState=0;this.sent=[];log.sockets.push(this);setTimeout(()=>{this.readyState=1;this.onopen?.();},0);}
+  constructor(url,javaSetup=null){this.url=url;this.readyState=0;this.sent=[];log.sockets.push(this);setTimeout(()=>{this.readyState=1;this.onopen?.();if(javaSetup){log.setups.push(javaSetup);setTimeout(()=>this.serve({setupComplete:{}}),0);}},0);}
   send(text){const m=JSON.parse(text);if(m.setup){log.setups.push(m.setup);setTimeout(()=>this.serve({setupComplete:{}}),0);}else this.sent.push(m);}
   serve(m){this.onmessage?.({data:JSON.stringify(m)});}
   close(){this.readyState=3;}
@@ -42,6 +42,7 @@ function fakes(){
  const speak=level=>fakes.node.port.onmessage({data:new Float32Array(160).fill(level)});
  const speakerContext=()=>log.contexts.find(c=>c!==log.contexts[0]);
  return {log,speak,speakerContext,socket:()=>log.sockets.at(-1),
+  live:setup=>{log.tokens++;log.minted.push(setup);return new Socket('native',setup);},
   options:{media,AudioContextImpl:Context,AudioWorkletNodeImpl:Node,WebSocketImpl:Socket,workletUrl:'w.js',
    token:async setup=>{log.tokens++;return {token:`t${log.tokens}`,url:'wss://live'};}}};
 }
@@ -68,7 +69,7 @@ function openLine(platform,f,{limits={},sounds=[]}={}){
  const saved=[];
  const mode=createVoiceMode({platform,conversationId:()=>'c-1',onChange(){},afterSave:id=>saved.push(id),now:()=>NOW,timeZone:TZ,doc:null,win:{},
   sound:()=>sounds.push('chime'),
-  start:opts=>startVoice({...opts,...f.options,token:async setup=>{f.log.tokens++;f.log.minted.push(setup);return {token:`t${f.log.tokens}`,url:'wss://live'};},limits:{connectMs:1000,quietMs:5000,gapMs:5,...limits}})});
+  start:opts=>startVoice({...opts,...f.options,live:f.live,limits:{connectMs:1000,quietMs:5000,gapMs:5,...limits}})});
  return {mode,saved};
 }
 const taskTitles=data=>data.entries.filter(e=>!e.archived).map(e=>e.title);
@@ -272,7 +273,7 @@ test('goAway saves the request in progress, waits, opens a new session from the 
  assert.match(f.log.minted[1].systemInstruction.parts[0].text,/Pay rent/,'the new setup holds the saved change');
  assert.deepEqual(f.log.minted[1].realtimeInputConfig.automaticActivityDetection,OPEN_LINE_DETECTION);
  const second=f.socket();
- assert.deepEqual(f.log.setups[1],f.log.minted[1],'the socket sends the setup its token locks');
+ assert.deepEqual(f.log.setups[1],f.log.minted[1],'Java sends the setup the page asked for');
  assert.equal(second.audio.length,0,'old audio is not sent again');
  f.speak(0.2);
  assert.equal(second.audio.length,1);
@@ -396,37 +397,6 @@ test('the token and socket start with the mic, and a mic that fails closes the s
  assert.equal(g.socket().audio.length,1,'once both are ready, audio goes straight out');
  assert.equal(g.log.started,1,'one chime');
  await ok.session.hangUp();await ok.session.done;
-});
-
-test('Capture mints one token ahead of the tap and the call uses it with the setup it locks', async () => {
- const f=fakes(),platform=phone(day()),minted=[];
- platform.action=async(name,payload)=>{if(name!=='voiceToken')return null;minted.push(payload.setup);return {token:`t${minted.length}`,url:'wss://live'};};
- const mode=createVoiceMode({platform,conversationId:()=>'c-1',onChange(){},afterSave(){},now:()=>NOW,timeZone:TZ,doc:null,win:{},sound(){},
-  start:opts=>startVoice({...opts,...f.options,token:opts.token,limits:{connectMs:1000,quietMs:5000,gapMs:5}})});
- await mode.prefetch();
- await ticks();
- assert.equal(minted.length,1,'minted in the background');
- const ended=mode.begin();
- await ticks();
- assert.equal(minted.length,1,'the tap mints nothing new');
- assert.deepEqual(f.log.setups[0],minted[0],'the socket sends the setup its token locks');
- assert.match(f.socket().url,/access_token=t1/);
- await mode.hangUp();await ended;
-});
-
-test('a plan change after the background mint gives the call a fresh token for the new plan', async () => {
- const f=fakes(),platform=phone(day()),minted=[];
- platform.action=async(name,payload)=>{if(name!=='voiceToken')return null;minted.push(payload.setup);return {token:`t${minted.length}`,url:'wss://live'};};
- const mode=createVoiceMode({platform,conversationId:()=>'c-1',onChange(){},afterSave(){},now:()=>NOW,timeZone:TZ,doc:null,win:{},sound(){},
-  start:opts=>startVoice({...opts,...f.options,token:opts.token,limits:{connectMs:5000,quietMs:5000,gapMs:5}})});
- await mode.prefetch();await ticks();
- editPlan(platform.store,{type:'saveTask',fields:{title:'Pay rent'}},NOW);
- const ended=mode.begin();
- await wait(3100);await ticks();
- assert.equal(minted.length,2);
- assert.match(minted[1].systemInstruction.parts[0].text,/Pay rent/);
- assert.deepEqual(f.log.setups[0],minted[1]);
- await mode.hangUp();await ended;
 });
 
 test('Gemini ready before the first mic frame still says Getting ready', async () => {

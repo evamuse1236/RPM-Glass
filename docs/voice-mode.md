@@ -28,10 +28,12 @@ Every surface uses the same browser client (`voice-client.mjs`) with a one-use t
 
 | Surface | Who holds the key | Token source |
 |---|---|---|
-| Phone (Capture, widget, planner) | Java, in its own encrypted preference (`GeminiKey`), pasted in Settings. It is not a `CompanionKey.Service`, so the model gateway can never send it to another service. | Bridge action `voiceToken`: the page sends the setup, Java forces the model name, mints the token with the key in the `x-goog-api-key` header, and returns `{token,url}`. CSP `connect-src` allows only `wss://generativelanguage.googleapis.com`. The WebView grants only audio capture, only to `https://rpm.local`, only after Android's `RECORD_AUDIO` permission. |
+| Phone (Capture, widget, planner) | Java, in its own encrypted preference (`GeminiKey`), pasted in Settings. It is not a `CompanionKey.Service`, so the model gateway can never send it to another service. | No token (changed 2026-12-01). Bridge action `liveOpen` sends the setup; Java (`NativeLive`) runs `VoiceToken.check`, forces the model name, opens `v1beta ... BidiGenerateContent` with OkHttp and the key in the `x-goog-api-key` header, and sends the setup itself. Server messages reach the page through `window.rpmLive`; the page sends audio and tool answers with `RpmNative.liveSend`, and Java refuses any other message (a second `setup` included). At most one session every `VoiceToken.GAP_MS`. The WebView grants only audio capture, only to `https://rpm.local`, only after Android's `RECORD_AUDIO` permission. |
 | Website | Convex env `GEMINI_API_KEY` | `POST /v1/web/voice-token` (browser auth like the other `/v1/web` routes, its own quota of 30 an hour). The server builds the setup itself from the request's time zone. |
 
-The key never reaches page code. `npm test` greps built assets for the key prefix `AIza`. A token opens one session within a minute and lasts ten.
+The key never reaches page code. `npm test` greps built assets for the key prefix `AIza`. On the website a token opens one session within a minute and lasts ten.
+
+Why the phone moved off tokens (2026-12-01, approved by Vishwajit): the mint was a REST round trip before every session (0.4-0.5 s on the emulator, `docs/voice-latency-loop.md`). OkHttp is 5.x with `fastFallback(true)`; `VoiceToken.warm()` opens TLS to the Live host over HTTP/1.1 on the same pool, so the socket upgrade can reuse it. The mic stays in the page (`getUserMedia` and the AudioWorklet): connect start to first mic frame measured 0.09-0.23 s, so native `AudioRecord` could save at most about that, inside run-to-run noise, and the fake-mic timing harness would be lost.
 
 ## Shared core (`android-companion/voice/`)
 

@@ -151,10 +151,10 @@ function startRamble({data,timeZone,setup,token,telegram=null,onChange=()=>{},on
  * the speaker plays. The token and socket start with the mic, and a mic that fails ends the session and closes the
  * socket. Listening shows and the chime plays at the first mic frame; audio queues (at most
  * `QUEUE_MAX_BYTES`) until `setupComplete`, and a failure before then says the words were not heard. `goAway` or a dropped socket saves the request in progress, waits `gapMs` and opens a new
- * session from `setup()`. `token(setup)` may return the setup its token locks (a token minted ahead), and that one is
- * sent. `stop()` cuts RPM's speech, or hangs up when it is quiet.
+ * session from `setup()`. On the phone `live(setup)` gives a socket that Java opened and sent the setup on (`NativeLive`);
+ * the website passes `token(setup)` and this code opens the socket and sends the setup. `stop()` cuts RPM's speech, or hangs up when it is quiet.
  */
-function startOpenLine({data,timeZone,setup,token,telegram=null,onChange=()=>{},onLevel=()=>{},onRequest=async()=>{},workletUrl,now=()=>new Date(),
+function startOpenLine({data,timeZone,setup,token,live=null,telegram=null,onChange=()=>{},onLevel=()=>{},onRequest=async()=>{},workletUrl,now=()=>new Date(),
  media=globalThis.navigator?.mediaDevices,AudioContextImpl=globalThis.AudioContext,AudioWorkletNodeImpl=globalThis.AudioWorkletNode,WebSocketImpl=globalThis.WebSocket,limits=VOICE_LIMITS}){
  const fresh=()=>typeof data==='function'?data():data,setupNow=()=>typeof setup==='function'?setup():setup;
  const quietMs=limits.quietMs??VOICE_LIMITS.quietMs,gapMs=limits.gapMs??VOICE_LIMITS.gapMs;
@@ -246,19 +246,23 @@ function startOpenLine({data,timeZone,setup,token,telegram=null,onChange=()=>{},
   clearTimeout(connectTimer);
   connectTimer=setTimeout(()=>end('Voice could not connect. Check your internet and try again.'),limits.connectMs);
   const locked=setupNow();
-  voiceMark('Ttoken0');
-  const access=await token(locked);
-  voiceMark('Ttoken1');
-  if(closing)return;
-  const ws=new WebSocketImpl(`${access.url}?access_token=${encodeURIComponent(access.token)}`),sent=access.setup??locked;
+  let ws;
+  if(live)ws=live(locked);
+  else{
+   voiceMark('Ttoken0');
+   const access=await token(locked);
+   voiceMark('Ttoken1');
+   if(closing)return;
+   ws=new WebSocketImpl(`${access.url}?access_token=${encodeURIComponent(access.token)}`);
+  }
   socket=ws;
-  ws.onopen=()=>{voiceMark('Topen');ws.send(JSON.stringify({setup:sent}));};
+  ws.onopen=()=>{voiceMark('Topen');if(!live)ws.send(JSON.stringify({setup:locked}));};
   ws.onmessage=async e=>{
    if(socket!==ws)return;
    try{const m=JSON.parse(typeof e.data==='string'?e.data:await e.data.text());if(m.setupComplete){const wait=beforeStage('T4');if(wait)await wait;}if(socket===ws)receive(m);}
    catch(error){end(userMessage(error));}
   };
-  ws.onclose=()=>{if(socket!==ws||closing)return;if(ready)reconnect();else end(opened?'The voice connection closed. Your words are saved.':'The voice connection closed.');};
+  ws.onclose=e=>{if(socket!==ws||closing)return;if(ready)reconnect();else end(opened?'The voice connection closed. Your words are saved.':userMessage(e?.reason,'The voice connection closed.'));};
  }
  function hangUp(){return end(null);}
  (async()=>{

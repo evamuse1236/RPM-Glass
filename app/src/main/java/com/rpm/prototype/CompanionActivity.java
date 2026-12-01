@@ -29,6 +29,13 @@ public class CompanionActivity extends Activity {
     private final ExecutorService captureInput=Executors.newSingleThreadExecutor();
     // Voice gets its own thread so a cold start's load, save and model warm-up never queue the token mint.
     private final ExecutorService voiceWork=Executors.newSingleThreadExecutor();
+    // The Gemini Live socket lives here, not in the page: the key stays in Java. Events reach the page as window.rpmLive(id,kind,text).
+    private final NativeLive live=new NativeLive(new NativeLive.Sink(){
+        @Override public void open(String id){toLive(id,"open",null);}
+        @Override public void message(String id,String text){toLive(id,"message",text);}
+        @Override public void closed(String id,String reason){toLive(id,"close",reason);}
+    });
+    private void toLive(String id,String kind,String text){String js="window.rpmLive?.("+JSONObject.quote(id)+","+JSONObject.quote(kind)+","+(text==null?"null":JSONObject.quote(text))+")";runOnUiThread(()->{if(!closing&&web!=null)web.evaluateJavascript(js,null);});}
     private final Runnable syncRefresh=()->{if(!closing&&web!=null)web.evaluateJavascript("window.rpmPhoneRefresh?.()",null);};
     void syncChanged(){syncRefresh.run();}
     private final ModelRequests modelRequests=new ModelRequests();private final ModelGateway models=new ModelGateway(this);
@@ -102,11 +109,14 @@ public class CompanionActivity extends Activity {
     @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){super.onRequestPermissionsResult(request,permissions,results);
         if(voice.permissionResult(request,results))return;
         if(settingsController!=null)settingsController.onRequestPermissionsResult(request);settingsChanged();}
-    @Override protected void onDestroy(){closing=true;modelRequests.cancelAll();if(settingsController!=null){settingsController.destroy();settingsController=null;}if(web!=null){web.removeJavascriptInterface("RpmNative");web.destroy();web=null;}captureInput.shutdown();voiceWork.shutdown();work.shutdown();super.onDestroy();}
+    @Override protected void onDestroy(){closing=true;modelRequests.cancelAll();if(settingsController!=null){settingsController.destroy();settingsController=null;}if(web!=null){web.removeJavascriptInterface("RpmNative");web.destroy();web=null;}live.closeAll();captureInput.shutdown();voiceWork.shutdown();work.shutdown();super.onDestroy();}
     private void reply(String id,Object value,String error){runOnUiThread(()->{if(!closing&&web!=null)web.evaluateJavascript("window.rpmBridgeResult("+JSONObject.quote(id)+","+(value==null?"null":value.toString())+","+(error==null?"null":JSONObject.quote(error))+")",null);});}
     final class Bridge {
         @JavascriptInterface public void diagnostic(String body){if(!closing)Diagnostics.fromJs(CompanionActivity.this,body);}
         @JavascriptInterface public void diagnosticsReady(){diagnosticReady=true;}
+        /** One page message on an open Live session; NativeLive refuses anything but realtimeInput and toolResponse. */
+        @JavascriptInterface public boolean liveSend(String session,String text){return !closing&&live.send(session,text);}
+        @JavascriptInterface public void liveClose(String session){live.close(session);}
         @JavascriptInterface public void invoke(String id,String action,String payload){if(closing||id==null||!id.matches("[a-f0-9-]{36}:[0-9]{1,12}")||payload==null||payload.length()>16*1024*1024)return;
             final JSONObject p;final String modelId;final ModelRequests.Request request;
             try{p=new JSONObject(payload);
@@ -130,7 +140,7 @@ public class CompanionActivity extends Activity {
                 request=("model".equals(action)||"decision".equals(action))?modelRequests.register(modelId):null;
             }catch(Exception e){reply(id,null,e.getMessage());return;}
             switch(action){
-                case "voiceToken":case "micAccess":voiceWork.execute(()->{BridgeCallRecord log=new BridgeCallRecord(action,p);try{Object result=voice.invoke(action,p);log.result(result);reply(id,result,null);}
+                case "liveOpen":case "micAccess":voiceWork.execute(()->{BridgeCallRecord log=new BridgeCallRecord(action,p);try{Object result="liveOpen".equals(action)?live.open(p.optString("id",null),p.opt("setup"),()->GeminiKey.get(CompanionActivity.this),System.currentTimeMillis()):voice.invoke(action,p);log.result(result);reply(id,result,null);}
                     catch(Exception e){reply(id,null,log.fail(e));}finally{log.record(CompanionActivity.this,id,modelId);}});return;
                 default:break;
             }

@@ -18,13 +18,11 @@ Reviews: Grok (code) and Terra (Live API docs), 2026-10-31; their points are fol
    `goAway` still shows "Getting ready" and chimes at its `setupComplete`.
    The token and socket start at the same time as the mic setup; a mic that fails ends the session and closes the
    socket. The 20 s quiet timer starts only once the mic is wired.
-   Capture mints one token in the background once it has loaded (and again when it comes back into view) if a Gemini
-   key exists (`voice-token-cache.mjs`). The tap uses it when it is under 45 s old and the setup built for its mint
-   time is unchanged (plan, voice, persona, Telegram), and the socket sends the setup that token locks. Otherwise the
-   tap mints a fresh one after `VoiceToken.GAP_MS`. A token is used once; a reconnect always mints a new one.
+   Since 2026-12-01 there is no token on the phone: Java opens the Live socket (`NativeLive`, see `docs/voice-mode.md`),
+   so the tap skips the mint round trip. A reconnect opens a new native socket after `VoiceToken.GAP_MS`.
    Cold start: the widget's `rpmStartVoice` waits for Capture's data (or a running turn) and `render()` starts it, with
    no 200 ms poll. `GeminiKey.has` only checks the saved preference (no decrypt); a key that cannot be read fails at
-   mint with "The Gemini key could not be read." `voiceToken` and `micAccess` run on their own Java thread, away from
+   open with "The Gemini key could not be read." `liveOpen` and `micAccess` run on their own Java thread, away from
    the 2-thread pool that load, save and model calls share.
 2. No Stop. Automatic activity detection ends each user utterance:
    `realtimeInputConfig.automaticActivityDetection = {disabled: false, endOfSpeechSensitivity: 'END_SENSITIVITY_HIGH',
@@ -44,8 +42,8 @@ Reviews: Grok (code) and Terra (Live API docs), 2026-10-31; their points are fol
    `serverContent.interrupted` clears the speaker queue. Full duplex (talking over Gemini) is a later step, after
    the S24 FE echo test.
 6. A short local sound (Web Audio, no asset file) plays when a request is saved.
-7. `goAway` or a closed socket in an open session: save the request in progress, wait out `VoiceToken.GAP_MS`, mint a
-   new token with a setup built from the current store, and continue. Never replay old audio. Session resumption
+7. `goAway` or a closed socket in an open session: save the request in progress, wait out `VoiceToken.GAP_MS`, open a
+   new session (native on the phone) with a setup built from the current store, and continue. Never replay old audio. Session resumption
    handles and context compression are phase 2.
 8. The receipt shows Discard only while `rambleUndoable` is true. Each request gets its own receipt; the session keeps
    listening below it.
@@ -54,8 +52,8 @@ Reviews: Grok (code) and Terra (Live API docs), 2026-10-31; their points are fol
 
 ## Must stay true
 
-- The key never reaches page code. `VoiceToken.check` accepts the new setup values and nothing wider; the token locks
-  the exact setup the page sends.
+- The key never reaches page code. `VoiceToken.check` accepts the new setup values and nothing wider; on the phone
+  Java sends that checked setup itself (`NativeLive`), and the page can send only audio and tool answers.
 - Every save goes through `platform.saveWith` (reload and retry). Words are saved before or with changes, never lost.
 - The plan in the prompt (`liveSetup(now, tz, {data})`, <= 40 KB) stays.
 - Errors reach the screen only through `userMessage`. Release builds carry no fake mic and no timing hooks.

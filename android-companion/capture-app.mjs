@@ -288,9 +288,7 @@ export function mountCapture(platform){
  window.rpmStartVoice=()=>{if(window.__rpmVoiceHoldStart)return;voiceWaiting=Date.now();setView('chat');startVoiceWhenReady();};
  if(window.rpmPendingVoice){delete window.rpmPendingVoice;window.rpmStartVoice();}
  window.addEventListener('rpm-calendar-ready',()=>{if(s.state&&!s.busy&&s.view==='chat'&&content.querySelector('.answer'))render();});
- // A Live token minted ahead saves its round trip on the next voice tap; it lasts 45 s, so it is minted again on return.
- const prefetchVoice=()=>{if(s.state&&platform.hasGeminiKey?.())voiceMode.prefetch().catch(()=>{});};
- document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')voiceWaiting=0;else prefetchVoice();});
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')voiceWaiting=0;});
  window.rpmHandleBack=()=>{
   if(sheet.close())return true;
   if(chips.closeTray())return true;
@@ -312,7 +310,6 @@ export function mountCapture(platform){
   if(!r.ok)throw new Error('state');
   s.state=await r.json();
   render();
-  prefetchVoice();
   if(!content.querySelector('.open,.confirm'))message.focus({preventScroll:true});
  }).catch(()=>status('Capture could not open your saved data. Close and open it again.',true));
  return {render,turn};

@@ -21,47 +21,6 @@ public class VoiceTokenTest {
     private static String rejection(Object setup){try{VoiceToken.check(setup);return null;}catch(Exception e){return e.getMessage();}}
     @Before public void reset(){VoiceToken.resetForTest();}
 
-    @Test public void aTokenIsMintedWithTheKeyInAHeaderAndTheSetupBound()throws Exception{
-        try(MockWebServer server=new MockWebServer()){
-            server.enqueue(new MockResponse().setBody("{\"name\":\"auth_tokens/abc123\"}"));
-            long now=1_800_000_000_000L;
-            JSONObject result=VoiceToken.mint(()->KEY,setup(),server.url("/v1alpha/auth_tokens").toString(),now);
-            assertEquals("auth_tokens/abc123",result.getString("token"));
-            assertEquals(VoiceToken.LIVE_URL,result.getString("url"));
-            assertTrue(result.getString("url").endsWith("BidiGenerateContentConstrained"));
-            RecordedRequest request=server.takeRequest();
-            assertEquals("POST",request.getMethod());
-            assertEquals(KEY,request.getHeader("x-goog-api-key"));
-            assertFalse(request.getPath().contains("key="));
-            JSONObject body=new JSONObject(request.getBody().readUtf8());
-            assertEquals(1,body.getInt("uses"));
-            assertEquals("2027-01-15T08:10:00.000Z",body.getString("expireTime"));
-            assertEquals("2027-01-15T08:01:00.000Z",body.getString("newSessionExpireTime"));
-            assertEquals("models/gemini-3.8-live",body.getJSONObject("bidiGenerateContentSetup").getString("model"));
-            assertEquals("AUDIO",body.getJSONObject("bidiGenerateContentSetup").getJSONObject("generationConfig").getJSONArray("responseModalities").get(0));
-        }
-    }
-
-    @Test public void noKeyAnswersMissingKeyWithoutCallingGoogle()throws Exception{
-        try(MockWebServer server=new MockWebServer()){
-            JSONObject result=VoiceToken.mint(()->null,setup(),server.url("/").toString(),0);
-            assertTrue(result.getBoolean("missingKey"));
-            assertEquals(0,server.getRequestCount());
-        }
-    }
-
-    @Test public void aBadSetupIsRefusedBeforeTheKeyIsRead()throws Exception{
-        boolean[] read={false};
-        try{VoiceToken.mint(()->{read[0]=true;return KEY;},setup().put("speechConfig",new JSONObject()),"http://127.0.0.1:1/",0);fail();}
-        catch(IllegalArgumentException e){assertEquals("Voice setup has a field the phone does not allow.",e.getMessage());}
-        assertFalse(read[0]);
-    }
-
-    @Test public void aKeyThatCannotBeReadGivesAPlainSentence()throws Exception{
-        try{VoiceToken.mint(()->{throw new javax.crypto.AEADBadTagException("Tag mismatch");},setup(),"http://127.0.0.1:1/",0);fail();}
-        catch(IllegalStateException e){assertEquals("The Gemini key could not be read. Connect it again in Settings.",e.getMessage());}
-    }
-
     @Test public void setupChecksRefuseSizeFieldsAndModalities()throws Exception{
         assertEquals("Voice setup is missing.",rejection(null));
         assertEquals("Voice setup is missing.",rejection("text"));
@@ -112,65 +71,6 @@ public class VoiceTokenTest {
         assertEquals(refused,rejection(setup().put("realtimeInputConfig",detection(new JSONObject().put("disabled",false)))));
         assertEquals(refused,rejection(setup().put("realtimeInputConfig",detection(new JSONObject().put("disabled","true")))));
         assertEquals(refused,rejection(setup().put("realtimeInputConfig","auto")));
-    }
-
-    @Test public void atMostOneTokenEveryThreeSeconds()throws Exception{
-        try(MockWebServer server=new MockWebServer()){
-            server.enqueue(new MockResponse().setBody("{\"name\":\"auth_tokens/one\"}"));
-            server.enqueue(new MockResponse().setBody("{\"name\":\"auth_tokens/two\"}"));
-            String url=server.url("/").toString();
-            VoiceToken.mint(()->KEY,setup(),url,10_000);
-            try{VoiceToken.mint(()->KEY,setup(),url,12_999);fail();}catch(IllegalStateException e){assertEquals("Voice is starting. Try again in a few seconds.",e.getMessage());}
-            assertEquals("auth_tokens/two",VoiceToken.mint(()->KEY,setup(),url,13_000).getString("token"));
-            assertEquals(2,server.getRequestCount());
-        }
-    }
-
-    @Test public void warmSendsNoKeyAndDoesNotAffectTheMintGap()throws Exception{
-        try(MockWebServer server=new MockWebServer()){
-            server.enqueue(new MockResponse().setBody("{\"name\":\"auth_tokens/one\"}"));
-            server.enqueue(new MockResponse());
-            server.enqueue(new MockResponse().setBody("{\"name\":\"auth_tokens/two\"}"));
-            String url=server.url("/").toString();
-            VoiceToken.mint(()->KEY,setup(),url,50_000);
-            VoiceToken.warm(url).get(5,java.util.concurrent.TimeUnit.SECONDS);
-            RecordedRequest minted=server.takeRequest();
-            RecordedRequest warmed=server.takeRequest();
-            assertEquals("POST",minted.getMethod());
-            assertEquals(0,minted.getSequenceNumber());
-            assertEquals("HEAD",warmed.getMethod());
-            assertEquals("/",warmed.getPath());
-            assertNull(warmed.getHeader("x-goog-api-key"));
-            assertFalse(warmed.getHeaders().toString().contains(KEY));
-            assertFalse(warmed.getPath().contains("key="));
-            assertEquals(1,warmed.getSequenceNumber());
-            try{VoiceToken.mint(()->KEY,setup(),url,52_000);fail();}
-            catch(IllegalStateException e){assertEquals("Voice is starting. Try again in a few seconds.",e.getMessage());}
-            assertEquals("auth_tokens/two",VoiceToken.mint(()->KEY,setup(),url,53_000).getString("token"));
-            assertEquals(3,server.getRequestCount());
-            RecordedRequest again=server.takeRequest();
-            assertEquals("POST",again.getMethod());
-            assertEquals(KEY,again.getHeader("x-goog-api-key"));
-            assertEquals(2,again.getSequenceNumber());
-            assertEquals("https",java.net.URI.create(VoiceToken.ORIGIN).getScheme());
-            assertEquals("generativelanguage.googleapis.com",java.net.URI.create(VoiceToken.ORIGIN).getHost());
-            assertEquals("/",java.net.URI.create(VoiceToken.ORIGIN).getRawPath());
-            assertNull(java.net.URI.create(VoiceToken.ORIGIN).getQuery());
-        }
-    }
-
-    @Test public void failuresArePlainSentencesThatNeverEchoTheResponse()throws Exception{
-        try(MockWebServer server=new MockWebServer()){
-            server.enqueue(new MockResponse().setResponseCode(403).setBody("{\"error\":\"key AIzaTEST bad\"}"));
-            server.enqueue(new MockResponse().setResponseCode(500).setBody("boom"));
-            server.enqueue(new MockResponse().setBody("{\"nope\":1}"));
-            String url=server.url("/").toString();
-            String[] expected={"Gemini refused the key. Check it in Settings.","Voice is unavailable right now.","Voice is unavailable right now."};
-            for(int i=0;i<3;i++){
-                try{VoiceToken.mint(()->KEY,setup(),url,100_000L*(i+1));fail();}
-                catch(IllegalStateException e){assertEquals(expected[i],e.getMessage());assertFalse(e.getMessage().contains("AIza"));}
-            }
-        }
     }
 
     @Test public void redactionRemovesGeminiKeysAndTokens(){
