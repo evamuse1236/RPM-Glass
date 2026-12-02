@@ -45,7 +45,7 @@ const play=(node,frames,options)=>{
  return motion.finished.then(()=>motion,()=>null);
 };
 
-/** Swaps a cell's words: the old ones blur out upwards while the new ones blur in. The first value just appears. */
+/** Swaps a cell's words: the old ones fade out while the new ones fade in. The first value just appears. */
 function morph(cell,text){
  if(cell.dataset.v===text)return false;
  const first=cell.dataset.v===undefined;
@@ -54,9 +54,9 @@ function morph(cell,text){
  cell.append(fresh);
  if(first||!old||reducedMotion()||!old.animate){old?.remove();return !first;}
  old.classList.add('out');
- play(old,[{opacity:1,filter:'blur(0)',transform:'none'},{opacity:0,filter:'blur(4px)',transform:'translateY(-4px)'}],
+ play(old,[{opacity:1},{opacity:0}],
   {duration:DURATION.short4,easing:EASE.emphasizedAccelerate}).then(()=>old.remove());
- play(fresh,[{opacity:0,filter:'blur(4px)',transform:'translateY(4px)'},{opacity:1,filter:'blur(0)',transform:'none'}],
+ play(fresh,[{opacity:0},{opacity:1}],
   {duration:DURATION.short4,delay:DURATION.short1,easing:EASE.emphasizedDecelerate}).then(motion=>motion?.cancel());
  return true;
 }
@@ -66,7 +66,7 @@ const frame=win=>new Promise(resolve=>(win.requestAnimationFrame??(fn=>setTimeou
 
 /**
  * The table. `setRows(rows)` takes merged rows and changes only what differs: a new key folds in with a flash, a changed
- * cell blurs to its new value, a new entity slides the row's content out and back, and a missing key collapses.
+ * cell cross-fades to its new value, a new entity slides the row's content out and back, and a missing key collapses.
  * Row nodes are never re-created. A row with somewhere to open is a button; a Trash row is not. A `still` table
  * (a past capture) shows its rows at once.
  */
@@ -119,13 +119,13 @@ export function voiceTable({openItem=()=>{},win=globalThis.window,still=false}={
 
  async function retype(entry,data){
   entry.pending=data;
-  await play(entry.lane,[{transform:'none',opacity:1,filter:'blur(0)'},{transform:'translateX(48px)',opacity:0,filter:'blur(4px)'}],
+  await play(entry.lane,[{transform:'none',opacity:1},{transform:'translateX(24px)',opacity:0}],
    {duration:DURATION.short3,easing:EASE.emphasizedAccelerate});
   for(const cell of [entry.title,entry.note,entry.when]){delete cell.dataset.v;cell.replaceChildren();}
   paint(entry,entry.pending);
   entry.pending=null;
   for(const motion of entry.lane.getAnimations?.()??[])motion.cancel();
-  play(entry.lane,[{transform:'translateX(-48px)',opacity:0,filter:'blur(4px)'},{transform:'none',opacity:1,filter:'blur(0)'}],
+  play(entry.lane,[{transform:'translateX(-24px)',opacity:0},{transform:'none',opacity:1}],
    {duration:DURATION.medium1,easing:EASE.emphasizedDecelerate}).then(motion=>motion?.cancel());
   flash(entry.item);
  }

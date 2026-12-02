@@ -4,7 +4,8 @@ import {answerCard} from './capture-answers.mjs';
 import {historyView,contextView} from './capture-views.mjs';
 import {installSheet} from './capture-sheet.mjs';
 import {installCapturePresentation,createRevealTracker,enter,keepChoicesInView,placeCards} from './capture-presentation.mjs';
-import {installComposer,listeningCard,orbTap} from './capture-composer.mjs';
+import {installComposer,listeningCard,orbTap,stageTap} from './capture-composer.mjs';
+import {installSlips} from './capture-slips.mjs';
 import {installForming} from './capture-forming.mjs';
 import {createSendIdentity,draftToKeep,cardKind,canUndoChange} from './capture-session.mjs';
 import {el,button} from './capture-dom.mjs';
@@ -17,6 +18,7 @@ const ACTIVE=new Set(['draft','review']);
 const WAITING=new Set(['words-kept','confirm','open','question']);
 const AUTO_CLOSE_MS=6000;
 /** While a call is open the composer's placeholder says what voice is doing. */
+const VOICE_NOT_SAVED='Not saved. Your words are kept in History.';
 const CALL_WORDS={connecting:'Getting ready',listening:'Listening',working:'Saving',speaking:'RPM is talking'};
 
 const storage={
@@ -244,6 +246,7 @@ export function mountCapture(platform){
   message.placeholder=voiceMode.active()?CALL_WORDS[phase]:answerDraft()||latest()?.clarification?.open?'Or answer in your own words':s.focusedDraftId?'Tell me what to change':'Capture a thought';
   for(const b of content.querySelectorAll('button'))if(!b.closest('.view-head'))b.disabled=s.busy;
   $('send').disabled=s.busy||voiceMode.active();composer.voice({phase:phase??voiceMode.failure?.phase??null,listening:s.listening,busy:s.busy,moment:voiceMode.moment});
+  const m=voiceMode.moment;if(m?.kind==='oops'&&m.n!==s.oopsShown){s.oopsShown=m.n;status(VOICE_NOT_SAVED,true);}
   formNow();
   startVoiceWhenReady();
  }
@@ -281,18 +284,27 @@ export function mountCapture(platform){
  const sheet=installSheet({platform,setView});
  const composer=installComposer({
   onSubmit:text=>{if(!s.busy)send(text);},
-  onInput:text=>{rememberComposer(text);formNow();if(s.state&&!s.busy&&$('status').textContent&&!$('status').classList.contains('error'))status('');},
+  onInput:text=>{rememberComposer(text);formNow();const said=$('status').textContent;if(s.state&&!s.busy&&said&&(said===VOICE_NOT_SAVED||!$('status').classList.contains('error')))status('');},
   onVoice:orbTap(voiceMode,voice),
+  onStage:stageTap(voiceMode,voice),
+  onType:()=>{voiceWaiting=0;if(voiceMode.active())voiceMode.hangUp();},
  });
+ installSlips();
  // The widget mic can arrive before Capture has its data, or while a turn runs: the tap waits, and render() starts it.
  window.rpmStartVoice=()=>{if(window.__rpmVoiceHoldStart)return;voiceWaiting=Date.now();setView('chat');startVoiceWhenReady();};
  if(window.rpmPendingVoice){delete window.rpmPendingVoice;window.rpmStartVoice();}
  window.addEventListener('rpm-calendar-ready',()=>{if(s.state&&!s.busy&&s.view==='chat'&&content.querySelector('.answer'))render();});
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')voiceWaiting=0;});
- // Opened from the launcher or the planner (not the widget's Capture bar, which is for typing): open the Live session
- // now, so Gemini is ready by the voice tap. capture-voice closes it after 20 s with no tap or when Capture hides.
+ // Opened from the launcher or the planner (not the widget's Capture bar, which is for typing): Capture starts in
+ // voice mode and listens at once (user, 2026-12-02). With no Gemini key it opens for typing.
  let arrival=null;
- const preopenVoice=()=>{if(arrival!=='open'||!s.state||!platform.hasGeminiKey?.())return;arrival=null;voiceMode.preopen().catch(()=>{});};
+ const preopenVoice=()=>{
+  if(arrival==='type'){arrival=null;composer.mode('type');return;}
+  if(arrival!=='open'||!s.state)return;
+  if(message.value.trim()){arrival=null;composer.mode('type');return;}
+  if(!platform.hasGeminiKey?.()){composer.mode('type');return;}
+  arrival=null;composer.mode('voice');voiceWaiting=Date.now();startVoiceWhenReady();
+ };
  window.rpmCaptureArrived=kind=>{arrival=kind;voiceMode.captureOpened();preopenVoice();};
  if(window.rpmPendingArrival){window.rpmCaptureArrived(window.rpmPendingArrival);delete window.rpmPendingArrival;}
  window.rpmHandleBack=()=>{
@@ -303,6 +315,7 @@ export function mountCapture(platform){
  };
  window.addEventListener('pagehide',()=>storage.set('rpm-native-draft',message.value));
  window.addEventListener('rpm-phone-status',async()=>{
+  preopenVoice();
   if(s.busy||!s.state)return;
   let next;
   try{next=await(await fetch('/api/state')).json();}catch{return;}

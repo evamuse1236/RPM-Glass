@@ -105,11 +105,15 @@ test('a widget voice tap that waits expires after 5 s and when Capture is hidden
   assert.match(capture, /visibilityState==='hidden'\)voiceWaiting=0/);
 });
 
-test('Capture pre-opens a Live session only when opened to talk, never from the typing bar', () => {
+test('Capture listens on open from the launcher or planner with a Gemini key, never from the typing bar', () => {
   const activity = java('CompanionActivity');
   assert.match(activity, /static String arrival\(String action\)\{return "com\.rpm\.widget\.capture"\.equals\(action\)\?"type":"open";\}/);
   assert.match(activity, /window\.rpmCaptureArrived/);
   const capture = read('android-companion/capture-app.mjs');
-  assert.match(capture, /if\(arrival!=='open'\|\|!s\.state\|\|!platform\.hasGeminiKey\?\.\(\)\)return;/);
+  assert.match(capture, /if\(arrival==='type'\)\{arrival=null;composer\.mode\('type'\);return;\}/);
+  assert.match(capture, /if\(!platform\.hasGeminiKey\?\.\(\)\)\{composer\.mode\('type'\);return;\}/);
+  assert.match(capture, /arrival=null;composer\.mode\('voice'\);voiceWaiting=Date\.now\(\);startVoiceWhenReady\(\);/);
+  assert.match(activity, /static boolean opensListening\(String kind,boolean hasKey\)\{return "open"\.equals\(kind\)&&hasKey;\}/);
+  assert.match(activity, /if\(!opensListening\(kind,GeminiKey\.has\(this\)\)\)openKeyboard\(\);/, 'a listening open shows no keyboard');
   assert.match(capture, /voiceMode\.captureOpened\(\)/);
 });

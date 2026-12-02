@@ -16,18 +16,35 @@ test('the Capture field is body-large (16/24) on one row with the round button, 
   assert.match(read('theme.css'), /--body-large:400 16px\/24px/);
 });
 
-test('Send is the one lit control: #A8C7FA with a #062E6F icon in both themes', () => {
-  assert.match(block(read('capture.css'), '.send'), /background:var\(--bar-primary\);color:var\(--bar-on-primary\)/);
+test('Scribble: Capture follows the phone theme, light paper in light and dark paper in dark (user, 2026-12-02)', () => {
   const theme = read('theme.css');
+  assert.equal(theme.match(/--bar:#/g).length, 3, 'paper is set for light and for both dark routes');
+  assert.match(theme, /--bar:#ffffff;/);
+  assert.match(theme, /--bar:#1e1f20;/);
+  assert.match(theme, /--bar-primary:#0b57d0;--bar-on-primary:#ffffff;/);
   assert.match(theme, /--bar-primary:#a8c7fa;--bar-on-primary:#062e6f;/);
-  assert.equal(theme.match(/--bar-primary:/g).length, 1, 'the bar colours are the same in light and dark');
+  assert.match(theme, /--bar-shadow:0 4px 0 var\(--ink\)/, 'a hard ink shadow with no blur');
+  const css = read('capture.css');
+  assert.match(block(css, '.send::before'), /background:var\(--bar-primary\)/);
+  assert.match(block(css, '.go>.send'), /color:var\(--bar-on-primary\)/, 'Send keeps its on-primary icon over the ink colour of the other slots');
 });
 
-test('response cards have a 1px outline border and 20dp corners in both themes; choice chips have 8dp corners', () => {
+test('RPM orange is a stroke of 2px or more, never text', () => {
+  for (const file of ['capture.css', 'capture-cards.css', 'capture-chips.css']) {
+    for (const [, selector, body] of read(file).matchAll(/([^{}]+)\{([^{}]*var\(--ink-rpm\)[^{}]*)\}/g)) {
+      assert.match(selector.trim(), /^\.ink-line\[data-mode=speaking\]$/, `${file}: only the speaking string is orange (${selector.trim()})`);
+      assert.match(body, /^color:var\(--ink-rpm\)$/);
+    }
+  }
+  assert.match(read('capture.css'), /\.ink-line\[data-mode=speaking\] \.ink-string\{stroke-width:4\}/);
+});
+
+test('response cards are paper slips: a 2px ink edge, a hard shadow and 20dp corners; choice chips have 8dp corners', () => {
   const css = read('capture-cards.css');
   const card = block(css, '.card');
-  assert.match(card, /border:1px solid var\(--bar-outline\)/);
+  assert.match(card, /border:2px solid var\(--ink\)/);
   assert.match(card, /border-radius:var\(--r-group\)/);
+  assert.match(card, /box-shadow:var\(--bar-shadow\)/);
   assert.doesNotMatch(css, /\.card\{outline:/);
   assert.match(block(css, '.chip'), /border-radius:var\(--shape-sm\)/);
   assert.match(read('theme.css'), /--shape-sm:8px/);

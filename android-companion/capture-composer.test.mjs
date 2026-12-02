@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {installFakeDom,FakeElement} from './fake-dom.mjs';
-import {installComposer,showVoice,orbTap} from './capture-composer.mjs';
+import {installComposer,showVoice,orbTap,stageTap} from './capture-composer.mjs';
 import {installSheet} from './capture-sheet.mjs';
 import {createVoiceMode} from './capture-voice.mjs';
 
@@ -27,8 +27,10 @@ function composerDom(){
  const ids={};
  const make=(tag,id)=>{const node=styled(new FakeElement(tag));node.id=id;ids[id]=node;return node;};
  const panel=make('section','panel'),form=make('form','composer'),message=make('textarea','message'),dictate=make('button','dictate'),send=make('button','send');
- const go=new FakeElement('div');go.className='go';go.append(dictate,send);
- form.append(message,go);panel.append(form);
+ const stage=make('button','stage'),word=make('span','stage-word'),keys=make('button','keys'),more=make('button','more');
+ stage.append(word);panel.dataset.mode='type';
+ const go=new FakeElement('div');go.className='go';go.append(keys,dictate,send);
+ form.append(more,stage,message,go);panel.append(form);
  Object.assign(message,{scrollHeight:24});
  doc.getElementById=id=>ids[id]??null;
  globalThis.getComputedStyle=()=>({lineHeight:'24px',paddingTop:'12px',paddingBottom:'12px'});
@@ -37,16 +39,16 @@ function composerDom(){
  return ids;
 }
 
-test('the composer is one row: the field, then one round button that is the drop at rest and Send with text', () => {
+test('the composer is one row: More, the stage or the field, then the voice slots; no tab on top of the bar', () => {
  assert.doesNotMatch(panelHtml,/bar-row|more_vert|arrow_upward/);
- assert.match(panelHtml,/<textarea id="message"[^>]*>[\s\S]*<div class="go">\s*<button id="dictate"[^>]*>[\s\S]*mic[\s\S]*<button id="send"[^>]*>[\s\S]*>send</);
- const {panel,message,dictate}=composerDom();
+ assert.match(panelHtml,/<form id="composer"[^>]*>\s*<button id="more"[\s\S]*<button id="stage"[\s\S]*<textarea id="message"[^>]*>[\s\S]*<div class="go">\s*<button id="keys"[^>]*>[\s\S]*keyboard[\s\S]*<button id="dictate"[^>]*>[\s\S]*mic[\s\S]*call_end[\s\S]*<button id="send"[^>]*>[\s\S]*>send</);
+ assert.doesNotMatch(css,/\.handle\{[^}]*translate:-50% -100%/,'More is not a tab over the bar');
+ const {panel,message,stage}=composerDom();
  const inputs=[];
  installComposer({onSubmit(){},onInput:v=>inputs.push(v),onVoice(){}});
- const drop=dictate.querySelector('.drop');
- assert.ok(drop,'the voice drop sits in the button');
- assert.equal(drop.dataset.drop,'idle','at rest the drop is the mic button');
- assert.equal(dictate.querySelector('.orb'),null,'the old orb is gone');
+ const line=stage.querySelector('.ink-line');
+ assert.ok(line,'the ink string sits in the stage');
+ assert.equal(line.dataset.mode,'idle','at rest the string is still');
  assert.equal(panel.dataset.hasText,'false');
  message.value='Call mom';
  message.dispatch('input');
@@ -54,22 +56,34 @@ test('the composer is one row: the field, then one round button that is the drop
  assert.deepEqual(inputs,['Call mom']);
  message.value='  ';
  message.dispatch('input');
- assert.equal(panel.dataset.hasText,'false','spaces alone keep the orb');
- for(const hide of ['.bar[data-has-text=true][data-voice=off] .voice-go','.bar[data-has-text=false] .send','.bar[data-voice=on] .send'])
-  assert.ok(css.includes(hide),`${hide} is hidden`);
- assert.match(css,/\n\.go>button\{grid-area:1\/1;[^}]*inline-size:48px;block-size:48px/,'both share one 48dp cell, so they cross-fade in place');
+ assert.equal(panel.dataset.hasText,'false','spaces alone keep Send away');
+ for(const hide of ['.bar[data-mode=voice] #message,.bar[data-mode=voice] .send{display:none}','.bar[data-mode=voice][data-voice=off] .voice-go{display:none}','.bar[data-mode=type] .stage,.bar[data-mode=type] .keys{display:none}','.bar[data-mode=type][data-has-text=false] .send{display:none}'])
+  assert.ok(css.includes(hide),`${hide}`);
 });
 
-test('in a call the handle fades out and keeps its space, so nothing moves at hang-up', () => {
- assert.match(css,/\n\.bar\[data-voice=on\] \.handle\{opacity:0;visibility:hidden;pointer-events:none\}/);
- assert.doesNotMatch(css,/data-voice=on\][^{]*\.handle\{[^}]*display:none/);
+test('the keyboard switch goes to typing and ends the call; a call going live goes back to voice; words put in go to typing', () => {
+ const {panel,keys,message}=composerDom();
+ let typed=0;
+ const composer=installComposer({onSubmit(){},onInput(){},onVoice(){},onType:()=>{typed++;}});
+ composer.mode('voice');
+ assert.equal(panel.dataset.mode,'voice');
+ keys.click();
+ assert.equal(panel.dataset.mode,'type');
+ assert.equal(typed,1,'the app hangs up');
+ composer.voice({phase:'connecting'});
+ assert.equal(panel.dataset.mode,'voice','a call opening shows the stage');
+ composer.voice({});
+ assert.equal(panel.dataset.mode,'voice','a call ending stays in voice mode: "Tap to talk"');
+ composer.set('Call the bank',{focus:false});
+ assert.equal(panel.dataset.mode,'type','kept words go to the field');
+ assert.equal(message.value,'Call the bank');
 });
 
 test('the handle is a labelled 48dp button: a tap opens the planner, a hold or right click opens More', async () => {
  const more=html.match(/<button id="more"[^>]*>.*?<\/button>/)?.[0]??'';
  for(const attr of ['aria-label="Open planner"','aria-description="Hold for more"','aria-haspopup="dialog"','aria-expanded="false"','aria-controls="sheet"'])assert.ok(more.includes(attr),attr);
- assert.match(more,/>expand_less</);
- assert.match(css,/\n\.handle::after\{content:'';position:absolute;inset:-8px 0 -16px\}/,'24dp tab plus 24dp below it is a 48dp target');
+ assert.match(more,/<svg class="chev"[^>]*>.*class="up".*class="dn"/,'a hand-drawn chevron that redraws pointing down');
+ assert.match(css,/\n\.go>button,\.handle\{[^}]*inline-size:48px;block-size:48px/,'a 48dp target inside the bar');
  const doc=installFakeDom();
  const ids={sheet:new FakeElement('section'),scrim:new FakeElement('div'),more:new FakeElement('button')};
  ids.sheet.hidden=true;ids.scrim.hidden=true;
@@ -97,29 +111,38 @@ test('the handle is a labelled 48dp button: a tap opens the planner, a hold or r
  assert.equal(ids.sheet.hidden,false,'a right click opens More');
 });
 
-test('while a session is open the composer drop is "Hang up", follows the voice, ticks on a save, and a tap stops the session', async () => {
- const {panel,dictate}=composerDom();
+test('while a session is open the ink string follows the call: Hang up, the stage word, a fold to a tick on a save, an elastic snap on a failed one', async () => {
+ const {panel,dictate,stage,['stage-word']:word}=composerDom();
  const composer=installComposer({onSubmit(){},onInput(){},onVoice(){}});
- const drop=dictate.querySelector('.drop');
+ const line=stage.querySelector('.ink-line');
  composer.voice({phase:'connecting'});
- assert.equal(drop.dataset.drop,'listening','the drop listens as the call opens');
+ assert.equal(line.dataset.mode,'listening','the string listens as the call opens');
+ assert.equal(word.textContent,'Getting ready');
  composer.voice({phase:'listening'});
  assert.equal(panel.dataset.voice,'on');
+ assert.equal(word.textContent,'Listening');
  assert.equal(dictate.getAttribute('aria-label'),'Hang up');
  assert.equal(dictate.disabled,false,'you can tap it to hang up');
  composer.voice({phase:'working'});
- assert.equal(drop.dataset.drop,'working');
+ assert.equal(line.dataset.mode,'working');
+ assert.equal(word.textContent,'Saving');
  composer.voice({phase:'working',moment:{n:1,kind:'writing'}});
- assert.equal(drop.dataset.saved,'1','a save plays the tick');
+ assert.equal(line.dataset.saved,'1','a save folds the string into a tick');
+ assert.equal(word.textContent,'Saved','the word agrees with the tick');
  composer.voice({phase:'working',moment:{n:1,kind:'writing'}});
- assert.equal(drop.dataset.saved,'1','the same save never ticks twice');
+ assert.equal(line.dataset.saved,'1','the same save never ticks twice');
  composer.voice({phase:'listening',moment:{n:2,kind:'oops'}});
- assert.equal(drop.dataset.saved,'1','a failed save plays no tick');
+ assert.equal(line.dataset.saved,'1','a failed save plays no tick');
+ assert.equal(line.dataset.failed,'1','a failed save snaps the string');
+ assert.equal(word.textContent,'Not saved','the word agrees with the snap');
  composer.voice({phase:'speaking'});
- assert.equal(drop.dataset.drop,'speaking');
+ assert.equal(line.dataset.mode,'speaking');
+ assert.equal(stage.getAttribute('aria-label'),'Stop RPM talking');
  composer.voice({});
  assert.equal(panel.dataset.voice,'off');
- assert.equal(drop.dataset.drop,'idle','the drop is the mic button again when the call ends');
+ assert.equal(line.dataset.mode,'idle','the string is still again when the call ends');
+ await new Promise(r=>setTimeout(r,(0.9+1)*1000+60));
+ assert.equal(word.textContent,'Tap to talk','the mark word gives way to the phase word once the snap has played');
  assert.equal(dictate.getAttribute('aria-label'),'Voice input');
 
  let stopped=0,started=0,release;
@@ -170,4 +193,16 @@ test('showVoice keeps the button tappable through a whole session, so a tap whil
  assert.equal(dictate.disabled,true);
  showVoice(panel,dictate,{});
  assert.equal(dictate.disabled,false);
+});
+
+test('a tap on the stage starts voice at rest and cuts RPM while it talks; while you talk or RPM saves it does nothing', () => {
+ let started=0,stopped=0,phase=null;
+ const voice={active:()=>phase!=null,live:{get phase(){return phase;}},stop(){stopped++;}};
+ Object.defineProperty(voice,'live',{get:()=>({phase})});
+ const tap=stageTap(voice,()=>{started++;});
+ tap();assert.equal(started,1);
+ for(phase of ['connecting','listening','working']){tap();}
+ assert.equal(stopped,0);assert.equal(started,1);
+ phase='speaking';tap();
+ assert.equal(stopped,1);
 });

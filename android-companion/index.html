@@ -16,14 +16,16 @@
 <div id="stack" class="stack">
   <div id="content" class="cards" aria-label="Capture response" aria-live="polite"></div>
   <div id="forming" class="cards forming-list" aria-label="What Capture reads so far"></div>
-  <section id="panel" class="bar" aria-label="RPM Capture" data-view="chat" data-busy="false" data-state="idle" data-has-text="false" data-voice="off">
-    <button id="more" class="handle" type="button" aria-label="Open planner" aria-description="Hold for more" aria-haspopup="dialog" aria-expanded="false" aria-controls="sheet"><span class="ms" aria-hidden="true">expand_less</span></button>
-    <p id="status" class="status" role="status" aria-live="polite"></p>
+  <p id="status" class="status" role="status" aria-live="polite"></p>
+  <section id="panel" class="bar" aria-label="RPM Capture" data-view="chat" data-busy="false" data-state="idle" data-has-text="false" data-voice="off" data-mode="type">
     <form id="composer" class="composer">
+      <button id="more" class="handle" type="button" aria-label="Open planner" aria-description="Hold for more" aria-haspopup="dialog" aria-expanded="false" aria-controls="sheet"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path class="up" pathLength="1" d="M6.4 14.9 12.1 9.2 17.7 15.1"/><path class="dn" pathLength="1" d="M6.2 9.3 12 15.1 17.8 9.1"/></svg></button>
+      <button id="stage" class="stage" type="button" aria-label="Tap to talk"><span class="ms stage-mic" aria-hidden="true">mic</span><span id="stage-word" class="stage-word">Tap to talk</span></button>
       <label class="sr-only" for="message">Capture a thought</label>
       <textarea id="message" rows="1" maxlength="12000" placeholder="Capture a thought" enterkeyhint="send"></textarea>
       <div class="go">
-        <button id="dictate" class="voice-go" type="button" aria-label="Voice input"><span class="ms fill glyph mic" aria-hidden="true">mic</span><span class="ms fill glyph call" aria-hidden="true">call_end</span></button>
+        <button id="keys" class="keys" type="button" aria-label="Type instead"><span class="ms" aria-hidden="true">keyboard</span></button>
+        <button id="dictate" class="voice-go" type="button" aria-label="Voice input"><span class="ms glyph mic" aria-hidden="true">mic</span><span class="ms fill glyph call" aria-hidden="true">call_end</span></button>
         <button id="send" class="send" type="submit" aria-label="Send"><span class="ms fill" aria-hidden="true">send</span></button>
       </div>
     </form>

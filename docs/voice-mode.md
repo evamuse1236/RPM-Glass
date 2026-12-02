@@ -16,6 +16,10 @@ The contract is `docs/voice-always-on.md`. On the phone (`startVoice({continuous
 
 The website keeps the one-press ramble below, unchanged. Tests: `android-companion/voice-open-line.test.mjs`. Timing: `rpmctl voice-time --session two`.
 
+## Changed 2026-12-02: Capture listens on open (Scribble, approved by Vishwajit)
+
+Opened from the launcher or the planner with a Gemini key, Capture now starts the call at once in voice mode (no keyboard): `preopenVoice()` in `capture-app.mjs` starts the call instead of only pre-opening it, and `CompanionActivity.opensListening` skips the keyboard. The widget's typing bar, no key, or an unsent draft in the field opens for typing with no session. The keyboard switch hangs up. The pre-open below still exists (`voiceMode.preopen()`) but the open path no longer uses it.
+
 ## Changed 2026-12-01: Capture pre-opens the session (approved by Vishwajit)
 
 When Capture opens from the launcher or the planner and a Gemini key exists, the page asks Java to open the Live
