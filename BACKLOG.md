@@ -1,5 +1,16 @@
 # Backlog
 
+## 2026-12-01 Pair a new install onto the existing plan
+- What: a pairing code that names the account it joins ("replace this phone"), so a reinstall or a new package (Play copy `rpm.vishwa`) takes over the plan, its website session and its sync state in one server transaction.
+- Why: measured 2026-12-01. `sync:pair` finds the account only by `installationId`; the Play copy has a new one, so pairing made a second, empty account and the planner showed nothing. Fixed by hand: backup, then `convex import --replace` of `devices`, `accounts` and `webSessions` with 3 fields moved (`webAuth` needs `account.device` to match the session's device, or the website logs out).
+- Open questions: should the code carry the account id, or should the phone choose from a list? Revoke the old device at once, or keep it for a grace period? The empty account `kn79p4q5…` and its 5 seed records still sit on prod.
+
+## 2026-11-13 Notch blocks GPay and Paytm
+- What: keep the notch without tripping India's payment-app fraud block. Options: install RPM through a Play Console internal-testing track (trusted installer), or a notch mode on `TYPE_APPLICATION_OVERLAY` that needs no Accessibility service.
+- Why: GPay showed "Payments blocked. Some apps have permission to make payments" and Paytm failed too. Cause (inferred): RPM is a sideloaded APK with an enabled Accessibility service (`NotchAccessibilityService`, which owns the `TYPE_ACCESSIBILITY_OVERLAY` notch window).
+- 2026-12-01: developer account now verified. Notch already steps aside for GPay/Paytm (PR #26, merged 2026-11-20). A Play install changes the signing key (Play refuses debug-signed uploads), so the phone needs one uninstall and a data backup first. Guard is also a sideloaded Accessibility app and needs the same move.
+- Open questions: does a Play internal-testing install clear the block? Can an app overlay sit over the camera cutout on One UI, or does it go under the status bar?
+
 ## 2026-11-04 Run emulator checks on pune, 6 at once
 - What: let `rpmctl` launch on the home PC `pune` (`ssh pune`) with `-gpu host -cores 2`, one emulator per worktree, instead of one shared emulator on the laptop.
 - Why: measured 2026-11-04, pune runs 6 S24 FE API 36 emulators at once with the RPM app ready in 16-22 s each and no "System UI isn't responding". The laptop fits one, and software rendering froze 4 at once even on pune.
