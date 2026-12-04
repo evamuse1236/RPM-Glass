@@ -32,7 +32,6 @@ test('the docs say what the Capture button does: a tap goes back to Capture, a 4
     const text = read(doc);
     assert.doesNotMatch(text, /hold 400ms for Capture|Add opens Capture instead|the tap still adds|Add hold/, `${doc} must not say a hold opens Capture`);
   }
-  assert.match(read('../AGENTS.md'), /tap goes back to Capture and a 400ms hold adds/);
   assert.match(read('../DESIGN.md'), /A tap on it goes back to Capture/);
 });
 

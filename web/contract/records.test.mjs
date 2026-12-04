@@ -167,3 +167,19 @@ test('map record identifiers are own properties even when they name JavaScript p
   assert.deepEqual(projectRecords(store).get('mealGuess:__proto__'), value);
   assert.equal(Object.getPrototypeOf(store.planner.body.mealGuesses), Object.prototype);
 });
+
+test('every array in plan-ops and command schemas sets a maxItems bound', async () => {
+  const {readFile} = await import('node:fs/promises');
+  for (const file of ['./plan-ops.schema.json', './command.schema.json']) {
+    const schema = JSON.parse(await readFile(new URL(file, import.meta.url)));
+    const unbounded = [];
+    const walk = (node, loc = '') => {
+      if (Array.isArray(node)) { node.forEach((item, i) => walk(item, `${loc}[${i}]`)); return; }
+      if (!node || typeof node !== 'object') return;
+      if (node.type === 'array' && typeof node.maxItems !== 'number') unbounded.push(loc || '<root>');
+      for (const [k, v] of Object.entries(node)) walk(v, loc ? `${loc}.${k}` : k);
+    };
+    walk(schema);
+    assert.deepEqual(unbounded, [], `${file} arrays must declare maxItems`);
+  }
+});
