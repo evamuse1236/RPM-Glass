@@ -1,5 +1,10 @@
 # Backlog
 
+## 2026-12-05 Refresh `verify-rpm-glass` & model payment/pairing statechart
+- What: run `pstack:maintain-verification-skill` against `.claude/skills/verify-rpm-glass` to close ~1 month of drift (skill last touched 2026-11-06 vs repo HEAD 2026-12-04), and run a `pstack:statechart` (TLA+) pass over payment/pairing state transitions (`RPM-Glass-paysafe` / `sync:pair`).
+- Why: stale verify maps miss new UI/flows or flag false positives, and pairing/billing bugs (like the 2026-12-01 reinstall account split) live in multi-step state transitions that unit tests rarely reach.
+- Open questions: should the statechart cover `sync:pair` + `webSessions` first, or Paysafe subscription states first?
+
 ## 2026-12-01 Pair a new install onto the existing plan
 - What: a pairing code that names the account it joins ("replace this phone"), so a reinstall or a new package (Play copy `rpm.vishwa`) takes over the plan, its website session and its sync state in one server transaction.
 - Why: measured 2026-12-01. `sync:pair` finds the account only by `installationId`; the Play copy has a new one, so pairing made a second, empty account and the planner showed nothing. Fixed by hand: backup, then `convex import --replace` of `devices`, `accounts` and `webSessions` with 3 fields moved (`webAuth` needs `account.device` to match the session's device, or the website logs out).
@@ -10,6 +15,11 @@
 - Why: GPay showed "Payments blocked. Some apps have permission to make payments" and Paytm failed too. Cause (inferred): RPM is a sideloaded APK with an enabled Accessibility service (`NotchAccessibilityService`, which owns the `TYPE_ACCESSIBILITY_OVERLAY` notch window).
 - 2026-12-01: developer account now verified. Notch already steps aside for GPay/Paytm (PR #26, merged 2026-11-20). A Play install changes the signing key (Play refuses debug-signed uploads), so the phone needs one uninstall and a data backup first. Guard is also a sideloaded Accessibility app and needs the same move.
 - Open questions: does a Play internal-testing install clear the block? Can an app overlay sit over the camera cutout on One UI, or does it go under the status bar?
+
+## 2026-11-07 Claim a release version before building it
+- What: a release step that claims the next version number (for example a `release-claim` file on origin, or a tag pushed first) before any thread builds an APK.
+- Why: on 2026-11-06 two threads released in parallel. One built 0.34 while another shipped 0.35, so 0.34 was obsolete before install, and the phone install stayed UNVERIFIED (thread review 2026-11-07, `~/.claude/docs/thread-review-2026-11-07.md`).
+- Open questions: a tag push as the lock, or a check in `check:evidence`? What happens to a claimed version that never ships?
 
 ## 2026-11-04 Run emulator checks on pune, 6 at once
 - What: let `rpmctl` launch on the home PC `pune` (`ssh pune`) with `-gpu host -cores 2`, one emulator per worktree, instead of one shared emulator on the laptop.
