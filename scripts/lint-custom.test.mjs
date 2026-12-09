@@ -39,6 +39,28 @@ test('honors line-scoped lint-allow comments', () => {
   assert.deepEqual(lintSource('scripts/example.mjs', src), []);
 });
 
+test('catches workaround/hack comments and commented-out code blocks with actionable fixes', () => {
+  const src = [
+    '// hack: retry once because state was stale',
+    '// workaround for missing lock',
+    '// temporary fix until next release',
+    '// const oldValue = computeLegacy(input);',
+    '// return oldValue + 1;',
+    'const ok = "// hack: inside string literal is ignored";',
+  ].join('\n');
+  const found = lintSource('scripts/sample.mjs', src);
+  assert.deepEqual(
+    found.map((v) => [v.rule, v.line]),
+    [
+      ['no-workaround-or-dead-comment', 1],
+      ['no-workaround-or-dead-comment', 2],
+      ['no-workaround-or-dead-comment', 3],
+      ['no-workaround-or-dead-comment', 4],
+    ],
+  );
+  for (const v of found) assert.match(v.message, /Fix:/);
+});
+
 test('CLI exits non-zero when a temp directory contains a lint violation', () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'rpm-lint-test-'));
   try {

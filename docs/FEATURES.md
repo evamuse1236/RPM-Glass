@@ -58,7 +58,8 @@ See `docs/web-site-feature-map.md` for the full screen-by-screen website map.
 | `verify-rpm-glass` (`rpmctl`) | `.claude/skills/verify-rpm-glass/SKILL.md`, `.claude/skills/verify-rpm-glass/rpmctl.mjs` | Emulator & phone driver, screenshots, state readback, scenarios |
 | `glasscheck` & `phone-ux-audit` | `.claude/skills/glasscheck/SKILL.md`, `.claude/skills/phone-ux-audit/phone-ux.mjs` | Real-phone UX tour and visual gallery |
 | Boundaries, rules & custom lint | `parts.json`, `scripts/parts.mjs`, `scripts/lint-custom.mjs`, `scripts/rules/check-rules.mjs` | Architecture boundaries, docs alignment, custom static lint |
-| Unified verification entrypoint | `scripts/verify.sh` | Runs boundaries, custom lint, foundation tests, fast suite and patch hygiene |
+| Formal capture lifecycle model | `docs/formal/capture-lifecycle.tla`, `docs/formal/README.md`, `scripts/formal-check.mjs`, `scripts/formal-check.test.mjs` | Exhaustive BFS state-space model checker and code-alignment check for `convex/captures.ts` & `convex/captureState.ts` |
+| Unified verification entrypoint | `scripts/verify.sh` | Runs boundaries, custom lint, formal model check, foundation tests, fast suite and patch hygiene |
 
 ## Package scripts (`package.json`)
 

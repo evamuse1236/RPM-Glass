@@ -17,6 +17,9 @@ const ignoredPrefixes = ['.claude/worktrees/', 'convex/_generated/', 'web/dist/'
 const uiPrefixes = ['android-companion/', 'web/app/', 'chat-prototype/', 'playground/'];
 
 const GOOGLE_API_KEY_RE = /AIza[0-9A-Za-z_-]{20,}/;
+const WORKAROUND_COMMENT_RE = /(?:^|[\s/*])(?:hack\s*:|workaround\b|temp(?:orary)?\s+fix\b|kludge\b)/i;
+const COMMENTED_CODE_LINE_RE =
+  /^(?:(?:export\s+)?(?:async\s+)?(?:const|let|var|function|class|import|return|throw|await)\b|(?:if|else\s+if|for|while|switch|catch)\s*\(|}\s*(?:else|catch|finally)\b|[A-Za-z_$][\w$.]*\s*\([^)]*\)\s*;)/;
 
 /**
  * Inspects a single JS/TS source string and returns actionable violation messages.
@@ -90,6 +93,91 @@ export function lintSource(file, text) {
         );
       }
     });
+  }
+
+  const scanner = ts.createScanner(ts.ScriptTarget.Latest, false, ts.LanguageVariant.Standard, text);
+  let deadCodeStartLine = 0;
+  let deadCodePrevLine = 0;
+  let deadCodeRun = 0;
+  let deadCodeReported = false;
+  const resetDeadCodeRun = () => {
+    deadCodeStartLine = 0;
+    deadCodePrevLine = 0;
+    deadCodeRun = 0;
+    deadCodeReported = false;
+  };
+
+  for (let token = scanner.scan(); token !== ts.SyntaxKind.EndOfFileToken; token = scanner.scan()) {
+    if (token === ts.SyntaxKind.SingleLineCommentTrivia) {
+      const startPos = scanner.getTokenPos();
+      const line = sf.getLineAndCharacterOfPosition(startPos).line + 1;
+      const body = scanner.getTokenText().slice(2).trim();
+      if (WORKAROUND_COMMENT_RE.test(body)) {
+        push(
+          'no-workaround-or-dead-comment',
+          line,
+          'workaround/hack comment indicates unaddressed technical debt.',
+          'Fix the root cause instead of leaving a workaround/hack comment, or encode the constraint as a type, assertion, or test.',
+        );
+      }
+      if (COMMENTED_CODE_LINE_RE.test(body)) {
+        if (deadCodeRun > 0 && line === deadCodePrevLine + 1) {
+          deadCodeRun += 1;
+          deadCodePrevLine = line;
+          if (deadCodeRun === 2 && !deadCodeReported) {
+            deadCodeReported = true;
+            push(
+              'no-workaround-or-dead-comment',
+              deadCodeStartLine,
+              'commented-out code block left in source.',
+              'Delete commented-out code; git history preserves prior implementations.',
+            );
+          }
+        } else {
+          deadCodeStartLine = line;
+          deadCodePrevLine = line;
+          deadCodeRun = 1;
+          deadCodeReported = false;
+        }
+      } else {
+        resetDeadCodeRun();
+      }
+    } else if (token === ts.SyntaxKind.MultiLineCommentTrivia) {
+      resetDeadCodeRun();
+      const startPos = scanner.getTokenPos();
+      const startLine = sf.getLineAndCharacterOfPosition(startPos).line + 1;
+      const rawLines = scanner.getTokenText().slice(2, -2).split(/\r?\n/);
+      let blockCodeRun = 0;
+      let blockCodeReported = false;
+      rawLines.forEach((rawLine, idx) => {
+        const line = startLine + idx;
+        const body = rawLine.replace(/^\s*\*?\s*/, '').trim();
+        if (WORKAROUND_COMMENT_RE.test(body)) {
+          push(
+            'no-workaround-or-dead-comment',
+            line,
+            'workaround/hack comment indicates unaddressed technical debt.',
+            'Fix the root cause instead of leaving a workaround/hack comment, or encode the constraint as a type, assertion, or test.',
+          );
+        }
+        if (COMMENTED_CODE_LINE_RE.test(body)) {
+          blockCodeRun += 1;
+          if (blockCodeRun === 2 && !blockCodeReported) {
+            blockCodeReported = true;
+            push(
+              'no-workaround-or-dead-comment',
+              line - 1,
+              'commented-out code block left in source.',
+              'Delete commented-out code; git history preserves prior implementations.',
+            );
+          }
+        } else {
+          blockCodeRun = 0;
+        }
+      });
+    } else if (token !== ts.SyntaxKind.WhitespaceTrivia && token !== ts.SyntaxKind.NewLineTrivia) {
+      resetDeadCodeRun();
+    }
   }
 
   return violations;

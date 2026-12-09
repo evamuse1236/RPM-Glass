@@ -14,32 +14,35 @@ esac
 
 cd "$root"
 
-echo "[1/5] Architecture boundaries, docs/RULES.md and docs/FEATURES.md (parts.json)"
+echo "[1/6] Architecture boundaries, docs/RULES.md and docs/FEATURES.md (parts.json)"
 node scripts/parts.mjs
 
-echo "[2/5] Custom static lint (scripts/lint-custom.mjs)"
+echo "[2/6] Custom static lint (scripts/lint-custom.mjs)"
 node scripts/lint-custom.mjs
 
-echo "[3/5] Foundation tests (parts + custom lint)"
-node --test scripts/parts.test.mjs scripts/lint-custom.test.mjs
+echo "[3/6] Formal capture lifecycle model check (scripts/formal-check.mjs)"
+node scripts/formal-check.mjs
+
+echo "[4/6] Foundation tests (parts + custom lint + formal model)"
+node --test scripts/parts.test.mjs scripts/lint-custom.test.mjs scripts/formal-check.test.mjs
 
 if [[ "$mode" == "--foundation" ]]; then
-  echo "Foundation verification passed (boundaries + custom lint + foundation tests)."
+  echo "Foundation verification passed (boundaries + custom lint + formal check + foundation tests)."
   exit 0
 fi
 
-echo "[4/5] Existing fast test suite (JS + rules + Convex + typecheck)"
+echo "[5/6] Existing fast test suite (JS + rules + Convex + typecheck)"
 npm run test:js
 npm run check:rules
 npm run test:cloud
 npm run typecheck:cloud
 
 if [[ "$mode" == "--full" ]]; then
-  echo "[4b/5] Java & Android JUnit tests"
+  echo "[5b/6] Java & Android JUnit tests"
   npm run test:java
 fi
 
-echo "[5/5] Patch hygiene"
+echo "[6/6] Patch hygiene"
 git diff --check
 git diff --cached --check
 

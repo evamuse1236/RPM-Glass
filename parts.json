@@ -7,12 +7,15 @@
       "scripts/parts.test.mjs",
       "scripts/lint-custom.mjs",
       "scripts/lint-custom.test.mjs",
+      "scripts/formal-check.mjs",
+      "scripts/formal-check.test.mjs",
       "scripts/test-tz.mjs",
       "scripts/rules/"
     ],
     "check": [
-      "node --test scripts/parts.test.mjs scripts/lint-custom.test.mjs",
+      "node --test scripts/parts.test.mjs scripts/lint-custom.test.mjs scripts/formal-check.test.mjs",
       "node scripts/lint-custom.mjs",
+      "node scripts/formal-check.mjs",
       "npm run check:rules"
     ]
   },
