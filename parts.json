@@ -1,0 +1,163 @@
+{
+  "glue": {
+    "roots": [
+      "vitest.config.ts",
+      "scripts/verify.sh",
+      "scripts/parts.mjs",
+      "scripts/parts.test.mjs",
+      "scripts/lint-custom.mjs",
+      "scripts/lint-custom.test.mjs",
+      "scripts/test-tz.mjs",
+      "scripts/rules/"
+    ],
+    "check": [
+      "node --test scripts/parts.test.mjs scripts/lint-custom.test.mjs",
+      "node scripts/lint-custom.mjs",
+      "npm run check:rules"
+    ]
+  },
+  "parts": [
+    {
+      "name": "core",
+      "title": "Shared planner, capture interpreter, CLI and sync contract",
+      "roots": [
+        "android-companion/",
+        "intent-v2/",
+        "chat-prototype/",
+        "cli/",
+        "web/contract/",
+        "web/fixtures/",
+        "fixtures/",
+        "scripts/build-companion-assets.mjs"
+      ],
+      "check": [
+        "node --import ./scripts/test-tz.mjs --test --test-concurrency=4 android-companion/*.test.mjs cli/*.test.mjs chat-prototype/*.test.mjs intent-v2/test/*.test.mjs web/contract/*.test.mjs"
+      ]
+    },
+    {
+      "name": "android",
+      "title": "Native Android app, notch, widgets and Java tests",
+      "roots": [
+        "app/",
+        "tests/",
+        "scripts/build-debug.sh",
+        "scripts/test-parser.sh",
+        "scripts/test-unit.mjs"
+      ],
+      "published": [
+        "app/build.gradle",
+        "app/src/main/",
+        "scripts/build-debug.sh",
+        "scripts/test-parser.sh",
+        "scripts/test-unit.mjs"
+      ],
+      "check": [
+        "npm run test:java"
+      ]
+    },
+    {
+      "name": "web",
+      "title": "Browser planner, ChatGPT Site build and web sync",
+      "roots": [
+        "web/app/",
+        "web/build.mjs",
+        "web/build.test.mjs",
+        "web/serve.mjs",
+        "web/site-worker.mjs",
+        "web/site-worker.test.mjs",
+        "scripts/web-site/",
+        "scripts/web-sync/"
+      ],
+      "published": [
+        "web/app/plan-queue.mjs",
+        "scripts/web-site/publication.mjs",
+        "scripts/web-site/stage.mjs",
+        "scripts/web-site/published.mjs",
+        "scripts/web-sync/capture-run.mjs",
+        "scripts/web-sync/node24.mjs",
+        "scripts/web-sync/phone-store.mjs",
+        "scripts/web-sync/worktree.mjs"
+      ],
+      "check": [
+        "node --import ./scripts/test-tz.mjs --test --test-concurrency=4 web/*.test.mjs web/app/*.test.mjs scripts/web-sync/*.test.mjs"
+      ]
+    },
+    {
+      "name": "convex",
+      "title": "Convex cloud backend and cloud tests",
+      "roots": [
+        "convex/",
+        "cloud-tests/",
+        "scripts/diagnostics.mjs"
+      ],
+      "published": [
+        "convex/schema.ts"
+      ],
+      "check": [
+        "npm run test:cloud",
+        "npm run typecheck:cloud"
+      ]
+    },
+    {
+      "name": "playground",
+      "title": "Notch and widget browser playground",
+      "roots": [
+        "playground/"
+      ],
+      "published": [
+        "playground/device.mjs",
+        "playground/server.mjs"
+      ],
+      "check": [
+        "node --import ./scripts/test-tz.mjs --test playground/*.test.mjs"
+      ]
+    },
+    {
+      "name": "verify",
+      "title": "Verification skills, emulator driver, CI and repo rule checks",
+      "roots": [
+        ".claude/skills/",
+        "scripts/agent/",
+        "scripts/agent-rounds/",
+        "scripts/ci/"
+      ],
+      "published": [
+        ".claude/skills/verify-rpm-glass/rpmctl.mjs",
+        ".claude/skills/verify-rpm-glass/lib/local-convex.mjs",
+        ".claude/skills/verify-rpm-glass/lib/voice-time.mjs",
+        "scripts/agent/capture-eval.mjs",
+        "scripts/agent/require-evidence.mjs"
+      ],
+      "check": [
+        "node --import ./scripts/test-tz.mjs --test --test-concurrency=4 .claude/skills/verify-rpm-glass/*.test.mjs .claude/skills/phone-ux-audit/*.test.mjs scripts/agent-rounds/*.test.mjs scripts/ci/*.test.mjs",
+        "npm run check:rules"
+      ]
+    },
+    {
+      "name": "evals",
+      "title": "Capture stress suite, gauntlet, ramble and asset generators",
+      "roots": [
+        "scripts/capture-stress/",
+        "scripts/capture-smoke.mjs",
+        "scripts/gauntlet/",
+        "scripts/ramble/",
+        "scripts/voice-fixtures.mjs",
+        "scripts/design/",
+        "scripts/icons/"
+      ],
+      "published": [
+        "scripts/capture-stress/api.mjs",
+        "scripts/capture-stress/corpus/",
+        "scripts/capture-stress/run.mjs",
+        "scripts/capture-stress/runtime.mjs",
+        "scripts/capture-stress/seed.mjs",
+        "scripts/gauntlet/seed.mjs",
+        "scripts/gauntlet/serve.mjs",
+        "scripts/ramble/live.mjs"
+      ],
+      "check": [
+        "node --import ./scripts/test-tz.mjs --test scripts/capture-stress/*.test.mjs"
+      ]
+    }
+  ]
+}

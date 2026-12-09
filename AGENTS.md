@@ -14,7 +14,7 @@ When Vishwajit asks for a finished APK, follow the global `juno` skill: build th
 
 ## Before you say done
 
-1. Run the checks: `npm test` (JS, rules, Convex, typecheck, Java, and the app's JUnit tests in `app/src/test` through Gradle). The same command runs in CI.
+1. Run the checks: `bash scripts/verify.sh` (boundaries in `parts.json`, custom static lint, foundation tests, JS, rules, Convex, typecheck, and patch hygiene; pass `--full` or run `npm test` to also run Java/JUnit tests in `app/src/test` through Gradle). Both the foundation check and `npm test` run in CI.
 2. If app code changed (`app/src/main`, `android-companion`, `chat-prototype`, `intent-v2`, `cli`), prove it on the real app with the `verify-rpm-glass` skill (`node .claude/skills/verify-rpm-glass/rpmctl.mjs`, `rpmctl` below), matched to the change:
    - **Web only** (`android-companion`, `chat-prototype`, `intent-v2`): a browser screenshot of the changed screen, then `rpmctl sync` on the shared emulator and `rpmctl shot`. No APK build.
    - **Native** (Java, the notch, the manifest, `cli`): `rpmctl launch --build`, then drive the changed feature with the recipe in its `features/` file.
@@ -28,7 +28,7 @@ When Vishwajit asks for a finished APK, follow the global `juno` skill: build th
 
 ## Rules and what enforces them
 
-Before changing Capture, read `docs/rules/capture.md`. Before changing the notch, read `docs/rules/notch.md`. Before changing the website (`web/`), read `docs/rules/website.md`. Each holds that area's rules and checks; the rest live in [docs/rules/general.md](docs/rules/general.md).
+The repo-wide rules index is `docs/RULES.md`, and the repo-wide feature map is `docs/FEATURES.md`. Part boundaries live in `parts.json` (`npm run part`). Before changing Capture, read `docs/rules/capture.md`. Before changing the notch, read `docs/rules/notch.md`. Before changing the website (`web/`), read `docs/rules/website.md`. Each holds that area's rules and checks; the rest live in [docs/rules/general.md](docs/rules/general.md).
 
 ## Work queue
 
