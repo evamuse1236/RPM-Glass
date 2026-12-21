@@ -23,11 +23,12 @@ public final class NotchReturnService extends Service {
     static final int ID = 0x4e0d;
     static final String ACTION_RETURN = "com.rpm.prototype.NOTCH_RETURN";
     static final long POLL_MS = 1000;
+    static final long OVERLAP_MS = 3000;
+    static final long CONFIRM_MS = 700;
+    static final int CONFIRM_TRIES = 3;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private final java.util.Set<String> paymentScreens = new java.util.HashSet<>();
-    private String lastResumed;
-    private long since;
+    private long lastQuery;
 
     static void start(Context c, String pkg) {
         Intent i = new Intent(c, NotchReturnService.class).putExtra("pkg", pkg);
@@ -50,57 +51,79 @@ public final class NotchReturnService extends Service {
         if (Build.VERSION.SDK_INT >= 34) startForeground(ID, notice(this, pkg), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
         else startForeground(ID, notice(this, pkg));
         if (pkg == null || (intent != null && ACTION_RETURN.equals(intent.getAction()))) {
-            comeBack("tapped");
+            comeBack(pkg == null ? "not paused" : "tapped");
             return START_NOT_STICKY;
         }
-        if (since == 0) since = System.currentTimeMillis() - 5000;
-        handler.removeCallbacks(poll);
-        if (hasUsageAccess()) handler.post(poll);
+        lastQuery = 0;
+        handler.removeCallbacksAndMessages(null);
+        handler.post(poll);
         return START_STICKY;
     }
 
     private final Runnable poll = new Runnable() {
         @Override
         public void run() {
-            read();
-            if (paymentScreens.isEmpty() && NotchStepAside.shouldReturn(lastResumed, getPackageName())) {
-                comeBack(lastResumed);
+            if (NotchStepAside.pausedFor(NotchReturnService.this) == null) {
+                comeBack("not paused");
                 return;
             }
-            handler.postDelayed(this, POLL_MS);
+            String front = hasUsageAccess() ? readFront() : null;
+            if (front != null) comeBack(front);
+            else if (NotchStepAside.overTime(NotchStepAside.pausedAt(NotchReturnService.this), System.currentTimeMillis())) comeBack("time limit");
+            else handler.postDelayed(this, POLL_MS);
         }
     };
 
-    /** A payment screen counts until it stops, so an unlock prompt drawn over GPay does not bring the notch back. */
-    private void read() {
-        UsageStatsManager usage = getSystemService(UsageStatsManager.class);
+    /**
+     * The first screen since the pause began that brings the notch back, as "package/class", or null.
+     * Android stamps an event before it can be read, so each poll re-reads an overlap; re-reading is harmless.
+     */
+    private String readFront() {
         long now = System.currentTimeMillis();
-        UsageEvents events = usage.queryEvents(since, now);
+        long from = NotchStepAside.queryFrom(NotchStepAside.pausedAt(this), lastQuery, OVERLAP_MS);
+        UsageEvents events = getSystemService(UsageStatsManager.class).queryEvents(from, now);
+        lastQuery = now;
         UsageEvents.Event e = new UsageEvents.Event();
         while (events.getNextEvent(e)) {
-            String screen = e.getPackageName() + "/" + e.getClassName();
-            boolean payment = NotchStepAside.isPaymentApp(e.getPackageName());
-            int type = e.getEventType();
-            if (type == UsageEvents.Event.ACTIVITY_RESUMED) {
-                lastResumed = e.getPackageName();
-                if (payment) paymentScreens.add(screen);
-            } else if (type == UsageEvents.Event.ACTIVITY_STOPPED) {
-                paymentScreens.remove(screen);
+            if (e.getEventType() == UsageEvents.Event.ACTIVITY_RESUMED && NotchStepAside.shouldReturn(e.getPackageName(), e.getClassName(), getPackageName())) {
+                return e.getPackageName() + "/" + e.getClassName();
             }
         }
-        since = now;
+        return null;
     }
 
     private void comeBack(String why) {
-        handler.removeCallbacks(poll);
+        handler.removeCallbacksAndMessages(null);
+        if (NotchStepAside.pausedFor(this) == null && !"tapped".equals(why)) {
+            stop();
+            return;
+        }
         boolean on = NotchStepAside.turnServiceBackOn(this);
         NotchActions.log(this, "notch.step_aside", on ? "returned" : "return_blocked", NotchActions.payload("front", why == null ? "" : why));
+        NotchStepAside.clear(this);
         if (on) {
-            NotchStepAside.clear(this);
+            confirmOn(CONFIRM_TRIES);
         } else {
             startActivity(NotchAccessibilityService.settingsIntent().addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-            NotchStepAside.clear(this);
+            stop();
         }
+    }
+
+    /** Another app (Guard) may rewrite the same setting at the same moment and drop the notch; put it back. */
+    private void confirmOn(int tries) {
+        handler.postDelayed(() -> {
+            if (NotchStepAside.pausedFor(this) != null || NotchStepAside.isEnabled(this)) {
+                stop();
+                return;
+            }
+            boolean on = NotchStepAside.turnServiceBackOn(this);
+            NotchActions.log(this, "notch.step_aside", "rewrote", NotchActions.payload("on", Boolean.toString(on)));
+            if (tries > 1) confirmOn(tries - 1);
+            else stop();
+        }, CONFIRM_MS);
+    }
+
+    private void stop() {
         stopForeground(STOP_FOREGROUND_REMOVE);
         stopSelf();
     }
@@ -145,7 +168,7 @@ public final class NotchReturnService extends Service {
 
     @Override
     public void onDestroy() {
-        handler.removeCallbacks(poll);
+        handler.removeCallbacksAndMessages(null);
         super.onDestroy();
     }
 }
