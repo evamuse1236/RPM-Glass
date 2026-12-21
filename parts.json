@@ -104,7 +104,7 @@
       ]
     },
     {
-      "name": "telegram-bridge",
+      "name": "bridge",
       "title": "Telegram voice bridge service",
       "roots": [
         "tools/telegram-bridge/"
