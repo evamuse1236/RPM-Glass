@@ -71,6 +71,7 @@ See `docs/web-site-feature-map.md` for the full screen-by-screen website map.
 | `npm run lint:custom` | `scripts/lint-custom.mjs` | Custom static AST lint over JS/TS parts |
 | `npm run test:js` | `scripts/test-tz.mjs` | Node test runner across JS/MJS suites |
 | `npm run test:java` | `scripts/test-parser.sh`, `scripts/test-unit.mjs` | Java parser tests and Gradle JUnit tests |
+| `npm run test:bridge` | `tools/telegram-bridge/test_logic.py` | Telegram voice bridge logic tests |
 | `npm run test:cloud` | `vitest.config.ts` | Convex Vitest suite (`cloud-tests/`) |
 | `npm run typecheck:cloud` | `tsconfig.json` | TypeScript strict check for `convex/` and `cloud-tests/` |
 | `npm run check:rules` | `scripts/rules/check-rules.mjs` | Source-level rules from past corrections + rule tests |

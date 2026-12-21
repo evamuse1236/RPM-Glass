@@ -45,7 +45,9 @@
         "tests/",
         "scripts/build-debug.sh",
         "scripts/test-parser.sh",
-        "scripts/test-unit.mjs"
+        "scripts/test-unit.mjs",
+        "scripts/play-release.sh",
+        "scripts/play_publish.py"
       ],
       "published": [
         "app/build.gradle",
@@ -99,6 +101,16 @@
       "check": [
         "npm run test:cloud",
         "npm run typecheck:cloud"
+      ]
+    },
+    {
+      "name": "telegram-bridge",
+      "title": "Telegram voice bridge service",
+      "roots": [
+        "tools/telegram-bridge/"
+      ],
+      "check": [
+        "npm run test:bridge"
       ]
     },
     {
