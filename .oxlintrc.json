@@ -1,0 +1,34 @@
+{
+  "plugins": [
+    "eslint",
+    "typescript",
+    "unicorn",
+    "oxc"
+  ],
+  "categories": {
+    "correctness": "error"
+  },
+  "env": {
+    "builtin": true,
+    "browser": true,
+    "node": true
+  },
+  "ignorePatterns": [
+    "node_modules/**",
+    "build/**",
+    ".gradle/**",
+    ".verify/**",
+    ".claude/worktrees/**",
+    "app/build/**",
+    "convex/_generated/**",
+    "web/dist/**",
+    "web/dist-site/**",
+    "docs/**"
+  ],
+  "rules": {
+    "no-debugger": "error",
+    "no-eval": "error",
+    "no-var": "error",
+    "prefer-const": "error"
+  }
+}

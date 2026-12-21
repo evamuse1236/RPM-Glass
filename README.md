@@ -2,7 +2,7 @@
 
 RPM keeps the reason for work visible while you act. A task belongs to a Result, the Result has a Purpose, and its ordered tasks form the Plan. Capture turns loose thoughts into tasks and Blocks. Your own words are saved first, and planning changes wait for your review.
 
-The current Android build is `0.23-readable-capture` (`app/build.gradle`). Product scope is in [PRODUCT.md](PRODUCT.md), vocabulary in [CONTEXT.md](CONTEXT.md), the visual contract in [DESIGN.md](DESIGN.md), and phone checks in [docs/testing.md](docs/testing.md).
+The current Android build is `0.23-readable-capture` (`app/build.gradle`). Product scope is in [PRODUCT.md](PRODUCT.md), vocabulary in [GLOSSARY.md](GLOSSARY.md), the visual contract in [DESIGN.md](DESIGN.md), and phone checks in [docs/testing.md](docs/testing.md).
 
 ## Delivering updates
 
