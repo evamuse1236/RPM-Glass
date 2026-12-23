@@ -14,7 +14,8 @@
 - What: keep the notch without tripping India's payment-app fraud block. Options: install RPM through a Play Console internal-testing track (trusted installer), or a notch mode on `TYPE_APPLICATION_OVERLAY` that needs no Accessibility service.
 - Why: GPay showed "Payments blocked. Some apps have permission to make payments" and Paytm failed too. Cause (inferred): RPM is a sideloaded APK with an enabled Accessibility service (`NotchAccessibilityService`, which owns the `TYPE_ACCESSIBILITY_OVERLAY` notch window).
 - 2026-12-01: developer account now verified. Notch already steps aside for GPay/Paytm (PR #26, merged 2026-11-20). A Play install changes the signing key (Play refuses debug-signed uploads), so the phone needs one uninstall and a data backup first. Guard is also a sideloaded Accessibility app and needs the same move.
-- Open questions: does a Play internal-testing install clear the block? Can an app overlay sit over the camera cutout on One UI, or does it go under the status bar?
+- 2026-12-23: tested on the S24 FE, one try each, up to the PIN page. A `TYPE_APPLICATION_OVERLAY` notch (no Accessibility) passed GPay and Paytm; the same pill from an Accessibility service blocked Paytm. It draws round the camera on One UI; status icons draw over it, and taps landed at y=100 but not at y=60 or 85. So move the notch window to the overlay type, start touches below the status bar, and drop the payment step-aside. Evidence: `lab/2026-12-notch-lab/README.md`.
+- Open questions: does a Play install clear the block for Guard, which cannot drop Accessibility? Why did GPay pass the Accessibility notch on 2026-12-23 after blocking it in November?
 
 ## 2026-11-07 Claim a release version before building it
 - What: a release step that claims the next version number (for example a `release-claim` file on origin, or a tag pushed first) before any thread builds an APK.
