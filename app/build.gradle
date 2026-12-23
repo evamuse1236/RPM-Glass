@@ -13,8 +13,8 @@ android {
         applicationId "com.rpm.prototype"
         minSdk 26
         targetSdk 36
-        versionCode((project.findProperty("rpmVersionCode") ?: "53") as int)
-        versionName "0.53-notch-unlock-prompt"
+        versionCode((project.findProperty("rpmVersionCode") ?: "54") as int)
+        versionName "0.54-notch-overlay"
         testInstrumentationRunner "com.rpm.prototype.OfflineTests"
         buildConfigField "String", "TELEGRAM_BRIDGE", "\"${rpmTelegramBridge}\""
         manifestPlaceholders = [appLabel: "RPM"]

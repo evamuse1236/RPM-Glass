@@ -30,13 +30,16 @@ public class NotchSetupTest {
     }
 
     @Test
-    public void theCheckRunsAfterAnUpdateABootEachOpenAndWheneverAndroidConnectsOrDropsTheNotch() throws Exception {
+    public void theNotchNeedsNoAccessibilityServiceWhichMakesPaytmRefuseToPay() throws Exception {
+        String manifest = new String(Files.readAllBytes(Paths.get("src/main/AndroidManifest.xml")), StandardCharsets.UTF_8);
+        assertFalse(manifest.contains("BIND_ACCESSIBILITY_SERVICE"));
+        assertTrue(source("NotchController").contains("TYPE_APPLICATION_OVERLAY"));
+    }
+
+    @Test
+    public void theCheckStartsTheNotchAfterAnUpdateABootEachOpenAndTheSwitch() throws Exception {
         assertTrue("app update and boot", source("ReminderReceiver").contains("NotchSetup.check(c)"));
-        String service = source("NotchAccessibilityService");
-        int connected = service.indexOf("onServiceConnected");
-        int unbind = service.indexOf("onUnbind");
-        assertTrue("service connect clears it", service.indexOf("NotchSetup.check(this)", connected) > connected);
-        assertTrue("service drop posts it", service.indexOf("NotchSetup.check(this)", unbind) > unbind);
+        assertTrue("the check starts or stops the notch", source("NotchSetup").contains("NotchService.sync(c)"));
         assertTrue("Capture and the planner opening", source("CompanionActivity").contains("NotchSetup.check(this)"));
         String setup = source("NotchSetup");
         int clear = setup.indexOf("n.cancel(ID);");

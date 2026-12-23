@@ -22,7 +22,7 @@ const HOME_GROUPS = [['appearance', 'notch'], ['alerts', 'voice', 'ai'], ['sync'
 /** The alarm permissions Android has not given, named the way the Alarms page names them. */
 const alarmsOff = s => [!s.notificationsAllowed && 'notifications', !s.exactAlarmsAllowed && 'exact alarms'].filter(Boolean);
 const alarmsBlocked = s => alarmsOff(s).length > 0;
-const notchWaiting = s => !!s.notchOn && !s.notchServiceOn;
+const notchWaiting = s => !!s.notchOn && !s.overlayAllowed;
 const connectedKeys = s => [s.claudeKey && 'Claude', s.openRouterKey && 'OpenRouter', s.hasGeminiKey && 'Gemini'].filter(Boolean);
 
 /** What each home row says on its right: the one fact worth seeing before opening the page.
@@ -72,8 +72,8 @@ export function homePage(ctx) {
     problems.push({label: 'Alarms may not ring', detail: off.length > 1 ? 'Notifications and alarms are off' : `${capital(off[0])} are off`,
       allow: `Allow ${off[0]}`, action: s.notificationsAllowed ? 'exact_alarms' : 'notifications'});
   }
-  if (notchWaiting(s)) problems.push({label: 'The notch is waiting for Android', detail: 'RPM Notch is off in Accessibility',
-    allow: 'Allow RPM Notch', action: 'notch_permission'});
+  if (notchWaiting(s)) problems.push({label: 'The notch is waiting for Android', detail: 'RPM may not appear on top yet',
+    allow: 'Allow the notch', action: 'overlay_permission'});
   if (problems.length) {
     const attention = group('', {id: 'attention'});
     for (const problem of problems) attention.card.append(problemCard(ctx, problem));
@@ -105,16 +105,16 @@ function appearancePage(ctx) {
   return [theme];
 }
 
-/** The notch is off until switched on here; Android also needs RPM Notch on in its accessibility settings. */
+/** The notch is off until switched on here; Android also has to let RPM appear on top of other apps. */
 function notchPage(ctx) {
   const s = ctx.state;
   const notch = group('', {id: 'notch', caption: notchWaiting(s)
-    ? 'Android only lets apps draw at the camera through an accessibility service. RPM reads no screen content.' : ''});
-  add(ctx, notch, {label: 'Notch', detail: s.notchOn && s.notchServiceOn ? 'Tap the pill at the camera to see what is next'
+    ? 'Android asks before an app may appear on top of others.' : ''});
+  add(ctx, notch, {label: 'Notch', detail: s.notchOn && s.overlayAllowed ? 'Tap the pill at the camera to see what is next'
     : 'Your task, water and routines at the front camera', action: 'notch_toggle', role: 'switch', toggle: !!s.notchOn});
   if (notchWaiting(s)) {
-    add(ctx, notch, {label: 'Allow RPM Notch', detail: 'Opens Accessibility', value: 'Allow', tone: 'error', action: 'notch_permission'});
-    add(ctx, notch, {label: 'RPM Notch greyed out?', detail: 'Tap it once in Accessibility, then here: menu, Allow restricted settings',
+    add(ctx, notch, {label: 'Allow the notch', detail: 'Let RPM appear on top', value: 'Allow', tone: 'error', action: 'overlay_permission'});
+    add(ctx, notch, {label: 'RPM greyed out?', detail: 'Tap here, then the menu, Allow restricted settings',
       action: 'notch_app_info', next: true});
   }
   const butterfly = group('', {id: 'widgets'});

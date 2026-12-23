@@ -1,18 +1,9 @@
 import {sleep} from './lib.mjs';
 
 export const id = 'notch-island';
-export const rule = 'With the Notch setting and RPM Notch on, the two drops show around the camera over the home screen; a tap on the task half opens its island and a swipe up from inert island space logs notch.gesture up and closes it; a tap that drifts 10dp up still opens it, with no crash.';
+export const rule = 'With the Notch setting on and RPM allowed on top, the two drops show around the camera over the home screen; a tap on the task half opens its island and a swipe up from inert island space logs notch.gesture up and closes it; a tap that drifts 10dp up still opens it, with no crash.';
 export const enforces = 'Notch redesign (feat/notch-apple, 0f2c254 alert row Done circle); docs/rules/notch.md tap and open rows; a drift past the 8dp slop was lost (fix/pill-tap-drift); user 2026-10-19: "use github actions from now on for emulator tests".';
-export const knownBug = {
-  since: '2026-11-01',
-  failsWith: /^The notch never logged "notch\.gesture up" on the open island after a swipe from its inert left margin/,
-  reason: 'fails on main b943f9b since 2026-11-01; unrelated to voice. A swipe up from the open island\'s inert left margin never logs notch.gesture up (emulator run 41322515914).',
-  expires: '2026-11-20',
-  approval: 'pending: needs Dara to accept or fix',
-};
-
 const PILL = /island drops /;
-const SERVICE = 'com.rpm.prototype/com.rpm.prototype.NotchAccessibilityService';
 
 async function waitForLog(t, from, pattern, label) {
   for (let i = 0; i < 30; i++) {
@@ -29,8 +20,7 @@ export async function run(t) {
   await t.do('display', 'phone');
   await t.do('seed');
   t.shell('cmd overlay enable com.android.internal.display.cutout.emulation.emu01');
-  t.shell(`settings put secure enabled_accessibility_services ${SERVICE}`);
-  t.shell('settings put secure accessibility_enabled 1');
+  t.shell('appops set com.rpm.prototype SYSTEM_ALERT_WINDOW allow');
   await t.do('open', 'planner');
   const start = notchLog(t).length;
   await t.do('tap', '--name', 'More options');
@@ -46,9 +36,12 @@ export async function run(t) {
 
   const width = Number(/(\d+)x\d+/.exec(t.shell('wm size'))?.[1] ?? 1080), x = Math.round(width / 2) - 24;
   const density = Number(/(\d+)\s*$/.exec(t.shell('wm density').trim())?.[1] ?? 450) / 160;
+  const pillBottom = Number(/pill=\d+\.\.(\d+)px/.exec(pill)?.[1]);
+  t.expect(pillBottom > 0, 'The pill did not log where it ends', [pill]);
+  const y = pillBottom + Math.round(8 * density);
   const open = async () => {
     const from = notchLog(t).length;
-    t.shell(`input tap ${x} 69`);
+    t.shell(`input tap ${x} ${y}`);
     return waitForLog(t, from, /island (expanded|habit) /, '"island expanded" or "island habit" after a tap on the task half');
   };
   await sleep(3000);
@@ -64,7 +57,7 @@ export async function run(t) {
   t.expect(!stray.length, 'The swipe from inert space also fired a tap or a control', stray);
   await sleep(1000);
   const beforeDrift = notchLog(t).length;
-  t.shell(`input swipe ${x} 69 ${x} ${69 - Math.round(10 * density)} 250`);
+  t.shell(`input swipe ${x} ${y} ${x} ${y - Math.round(10 * density)} 250`);
   const drifted = await waitForLog(t, beforeDrift, /notch\.gesture tap \{"on":"PILL"/, '"notch.gesture tap" on the pill after a tap that drifted 10dp up');
   await waitForLog(t, beforeDrift, /island (expanded|habit) /, 'an open island after a tap that drifted 10dp up');
   await sleep(1200);

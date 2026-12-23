@@ -79,6 +79,14 @@ public class IslandWindowTest {
     }
 
     @Test
+    public void theOpaquePillWindowEndsWithTheStatusBarSoAppsBelowItKeepTheirTouches() throws Exception {
+        assertEquals(S24.pillBottom(), pill(160).window().bottom);
+        String source = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("src/main/java/com/rpm/prototype/NotchPill.java")),
+                java.nio.charset.StandardCharsets.UTF_8);
+        assertFalse("Android fades an overlay that takes no touches to 80%", source.contains("FLAG_NOT_TOUCHABLE"));
+    }
+
+    @Test
     public void afterTheWindowIsRemovedTheNextFrameIsDrawn() {
         IslandWindow w = new IslandWindow();
         Box target = pill(160).window();

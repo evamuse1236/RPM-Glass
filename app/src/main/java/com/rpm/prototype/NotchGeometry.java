@@ -4,8 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The island's sizes from section 0 of docs/notch-redesign-plan.md, in dp: one 36dp outer corner, a 16dp margin on all
- * four sides, and every inner shape's corner is 36 minus its inset. playground/notch-geometry.mjs is its copy.
+ * The island's sizes from section 0 of docs/notch-redesign-plan.md, in dp: one 36dp outer corner, a 16dp margin on the
+ * sides and below, and every inner shape's corner is 36 minus its inset. playground/notch-geometry.mjs is its copy.
  */
 final class NotchGeometry {
     static final int RADIUS_DP = 36;
@@ -16,6 +16,7 @@ final class NotchGeometry {
     static final int ROW_DP = 44;
     static final int ROW_OUTSET_DP = 8;
     static final int BAND_GAP_DP = 12;
+    static final int BELOW_BAR_DP = 4;
     static final int CONTROLS_GAP_DP = 16;
     static final int ROWS_GAP_DP = 12;
     static final int PAIR_GAP_DP = 8;
@@ -68,15 +69,18 @@ final class NotchGeometry {
         return RADIUS_DP - insetDp;
     }
 
-    /** Where a face's words start below the island's top: the margin, the band, then the band gap. */
-    static int faceTopDp() {
-        return PAD_DP + CIRCLE_DP + BAND_GAP_DP;
+    /**
+     * Where the band starts below the island's top, in px. Android draws the clock and icons over an app overlay and keeps
+     * their touches, so the band clears the pill, which ends with the status bar.
+     */
+    static int bandTop(int pillHeight, float density) {
+        return Math.max(dp(PAD_DP, density), pillHeight + dp(BELOW_BAR_DP, density));
     }
 
     /** A face's padding in px (start, top, end, bottom): the margin on three sides, the band above. */
-    static int[] facePadding(float density) {
+    static int[] facePadding(int pillHeight, float density) {
         int pad = dp(PAD_DP, density);
-        return new int[]{pad, dp(faceTopDp(), density), pad, pad};
+        return new int[]{pad, bandTop(pillHeight, density) + dp(CIRCLE_DP + BAND_GAP_DP, density), pad, pad};
     }
 
     /** The pill's ring: 28dp, or smaller on a short pill, so its inset keeps it concentric with the pill's ends. */
@@ -172,10 +176,10 @@ final class NotchGeometry {
         return Math.max(dp(HABIT_TOP_DP, density), pillHeight + dp(BAND_GAP_DP, density));
     }
 
-    /** The island's band: a 40dp circle at (16, 16) and the value 16dp from the end, both on the band's middle line. */
-    static Band island(IslandShape s, float density, float valuePx) {
+    /** The island's band: a 40dp circle 16dp from the start and the value 16dp from the end, both on the band's middle line. */
+    static Band island(IslandShape s, int pillHeight, float density, float valuePx) {
         float r = dp(CIRCLE_DP, density) / 2f;
-        float mid = s.top + dp(PAD_DP, density) + r;
+        float mid = s.top + bandTop(pillHeight, density) + r;
         return new Band(s.left + dp(PAD_DP, density) + r, mid, 2 * r, RING_STROKE_DP * density, s.right - dp(PAD_DP, density), mid, valuePx);
     }
 

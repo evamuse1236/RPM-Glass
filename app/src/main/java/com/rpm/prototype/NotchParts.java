@@ -38,6 +38,7 @@ final class NotchParts {
     final Context context;
     private final float density;
     private boolean shortTitles;
+    private int pillHeight;
 
     NotchParts(Context context) {
         this.context = context;
@@ -74,7 +75,7 @@ final class NotchParts {
     /** The face: a frame the island's size, its column padded 16dp on three sides and below the band on top. */
     FrameLayout face(LinearLayout column) {
         FrameLayout frame = new FrameLayout(context);
-        int[] pad = NotchGeometry.facePadding(density);
+        int[] pad = NotchGeometry.facePadding(pillHeight, density);
         column.setOrientation(LinearLayout.VERTICAL);
         column.setPadding(pad[0], pad[1], pad[2], pad[3]);
         frame.addView(column, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -87,7 +88,7 @@ final class NotchParts {
         node.setContentDescription(spoken);
         node.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(NotchGeometry.CIRCLE_DP));
-        lp.setMargins(dp(NotchGeometry.PAD_DP), dp(NotchGeometry.PAD_DP), dp(NotchGeometry.PAD_DP + trailingDp), 0);
+        lp.setMargins(dp(NotchGeometry.PAD_DP), NotchGeometry.bandTop(pillHeight, density), dp(NotchGeometry.PAD_DP + trailingDp), 0);
         face.addView(node, lp);
     }
 
@@ -98,7 +99,7 @@ final class NotchParts {
     void bandControl(FrameLayout face, View control, int widthPx, boolean reachEnd) {
         int reach = (dp(NotchGeometry.TOUCH_DP) - dp(NotchGeometry.CONTROL_DP)) / 2;
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(widthPx, dp(NotchGeometry.TOUCH_DP), Gravity.TOP | Gravity.END);
-        lp.setMargins(0, dp(NotchGeometry.PAD_DP) - reach, dp(NotchGeometry.PAD_DP) - (reachEnd ? reach : 0), 0);
+        lp.setMargins(0, NotchGeometry.bandTop(pillHeight, density) - reach, dp(NotchGeometry.PAD_DP) - (reachEnd ? reach : 0), 0);
         lp.setMarginEnd(lp.rightMargin);
         face.addView(control, lp);
     }
@@ -130,6 +131,11 @@ final class NotchParts {
         t.setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE);
         t.setLineSpacing(0f, 1.15f);
         return t;
+    }
+
+    /** The pill's height under this face, which its band clears. */
+    void pillHeight(int px) {
+        pillHeight = px;
     }
 
     /** While a face is too tall for the screen, its title keeps two lines at any text size. */

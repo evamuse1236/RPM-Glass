@@ -70,9 +70,9 @@ public class IslandGestureTest {
     }
 
     @Test
-    public void pillTouchReachesBelowAShortPill() {
+    public void thePillTakesTouchesBelowTheStatusBarWhichKeepsItsOwn() {
         IslandShape p = pill();
-        assertTrue(p.touch.bottom >= S24.centerY + NotchAnchor.dp(IslandShape.TOUCH_HEIGHT_DP, D) / 2);
+        assertTrue(p.touch.bottom - S24.pillBottom() >= NotchAnchor.dp(20, D));
         assertEquals(0, p.touch.top);
     }
 

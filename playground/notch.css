@@ -47,7 +47,7 @@
   transform-origin: top center;
   display: flex;
   flex-direction: column;
-  padding: calc(var(--pad) + var(--circle) + 12px) var(--pad) var(--pad);
+  padding: calc(var(--band-top) + var(--circle) + 12px) var(--pad) var(--pad);
   transition: opacity 210ms linear 50ms;
 }
 .island-face[data-state="leaving"] { opacity: 0; pointer-events: none; transition: opacity 90ms linear; }
@@ -174,7 +174,7 @@
 .notch-row-circle .notch-glyph { inline-size: calc(20px * var(--icon-scale)); block-size: calc(20px * var(--icon-scale)); }
 .notch-row-circle:active { background: var(--press); }
 
-.notch-band-control { position: absolute; inset-block-start: var(--pad); inset-inline-end: var(--pad); }
+.notch-band-control { position: absolute; inset-block-start: var(--band-top); inset-inline-end: var(--pad); }
 .notch-undo {
   position: relative;
   isolation: isolate;

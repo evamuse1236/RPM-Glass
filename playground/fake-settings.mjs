@@ -2,7 +2,7 @@ import {prefs, setPrefs} from './store.mjs';
 
 const NO_SCREEN = ' The playground has no Android screens.';
 const ACTIONS = new Set(['set_widget_text_scale', 'choose_alarm', 'preview_alarm', 'stop_preview', 'reminder_sound',
-  'show_butterfly', 'hide_butterfly', 'overlay_permission', 'notch_toggle', 'notch_permission', 'notifications', 'exact_alarms',
+  'show_butterfly', 'hide_butterfly', 'overlay_permission', 'notch_toggle', 'notifications', 'exact_alarms',
   'check_alerts', 'connect_key', 'remove_key', 'import_context',
   'export_context', 'restore_backup', 'earlier_screens', 'diagnostics_connect', 'diagnostics_pause', 'diagnostics_resume',
   'diagnostics_disconnect', 'diagnostics_upload']);
@@ -11,7 +11,6 @@ const SCREEN_MESSAGES = {
   choose_alarm: 'Choose an alarm sound on your phone.',
   reminder_sound: 'Opening Android reminder sound settings.',
   overlay_permission: 'Opening Android floating-window permission.',
-  notch_permission: 'Opening Android accessibility settings. Turn on RPM Notch there.',
   notifications: 'Opening Android notification controls.',
   exact_alarms: 'Opening Android exact alarm permission.',
   diagnostics_connect: 'Enter a diagnostic pairing code.',
@@ -26,8 +25,8 @@ const SCREEN_MESSAGES = {
 export function appSettings() {
   const p = prefs();
   return {captureBackground: 'Material', widgetTextScale: p.widgetTextScale, alarmSound: 'Phone default', reminderSound: 'Phone default',
-    aiConnected: false, notificationsAllowed: true, exactAlarmsAllowed: true, overlayAllowed: false,
-    launcherRunning: false, notchOn: p.notchOn, notchServiceOn: true,
+    aiConnected: false, notificationsAllowed: true, exactAlarmsAllowed: true, overlayAllowed: true,
+    launcherRunning: false, notchOn: p.notchOn,
     backupCount: 0, calendarAccess: 'Read-only; choose calendars in the planner',
     systemBoundary: 'Sound files, keys and permission choices require the person. No secret values are exposed.',
     previewing: false, working: false,
@@ -64,7 +63,7 @@ export function settingsAction(p) {
     case 'notch_toggle': {
       const on = !prefs().notchOn;
       setPrefs({notchOn: on});
-      message = on ? 'Notch on.' : 'Notch off. RPM Notch stays allowed in Android\'s accessibility settings until you turn it off there.';
+      message = on ? 'Notch on.' : 'Notch off.';
       break;
     }
     case 'check_alerts': message = 'Saved alert schedules checked.'; break;
