@@ -1,5 +1,10 @@
 # Backlog
 
+## 2026-12-23 Hide the clock while the notch is open
+- What: when the notch opens, hide the clock, Wi-Fi, signal and sound icons through Android's `icon_blacklist` setting, and put the old value back when it closes.
+- Why: the overlay notch sits under the status bar, so the clock shows on top of it. Tried by hand on the S24 FE on 2026-12-23: those icons go and come back. The battery and notification icons stay. Evidence: `lab/2026-12-notch-lab/README.md`.
+- Open questions: needs `WRITE_SECURE_SETTINGS` granted once over adb. If RPM is killed while open, the clock must still come back. Is hiding fast enough to match the opening motion? Does Paytm still pass?
+
 ## 2026-12-05 Refresh `verify-rpm-glass` & model payment/pairing statechart
 - What: run `pstack:maintain-verification-skill` against `.claude/skills/verify-rpm-glass` to close ~1 month of drift (skill last touched 2026-11-06 vs repo HEAD 2026-12-04), and run a `pstack:statechart` (TLA+) pass over payment/pairing state transitions (`RPM-Glass-paysafe` / `sync:pair`).
 - Why: stale verify maps miss new UI/flows or flag false positives, and pairing/billing bugs (like the 2026-12-01 reinstall account split) live in multi-step state transitions that unit tests rarely reach.
