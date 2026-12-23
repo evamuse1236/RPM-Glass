@@ -51,18 +51,19 @@ public class IslandShapeTest {
     }
 
     @Test
-    public void marginsAreSixteenDpOnAllFourSides() {
+    public void marginsAreSixteenDpAndTheBandClearsTheStatusBar() {
         IslandShape open = IslandShape.island(S24, 1080, 700, D);
-        NotchGeometry.Band band = NotchGeometry.island(open, D, dp(22));
+        NotchGeometry.Band band = NotchGeometry.island(open, S24.pillHeight, D, dp(22));
         assertEquals("ring 16dp from the start", dp(16), band.ringLeft() - open.left, 0.5f);
-        assertEquals("ring 16dp below the top", dp(16), band.ringTop() - open.top, 0.5f);
+        assertTrue("the clock and icons draw over the island above the ring", band.ringTop() >= S24.pillBottom() + dp(4) - 0.5f);
+        assertEquals("a short pill keeps the 16dp margin", (int) dp(16), NotchGeometry.bandTop((int) dp(8), D));
         assertEquals("value 16dp from the end", dp(16), open.right - band.valueRight, 0.5f);
         assertEquals("ring and value share the band's middle line", band.cy, band.valueCy, 0f);
-        int[] pad = NotchGeometry.facePadding(D);
+        int[] pad = NotchGeometry.facePadding(S24.pillHeight, D);
         assertEquals("the face's start margin", (int) dp(16), pad[0]);
         assertEquals("the face's end margin", (int) dp(16), pad[2]);
-        assertEquals("the space below the last element equals the space above the first", band.ringTop() - open.top, pad[3], 0.5f);
-        assertEquals("words start 12dp under the 40dp band", (int) dp(16 + 40 + 12), pad[1]);
+        assertEquals("the space below the last element", (int) dp(16), pad[3]);
+        assertEquals("words start 12dp under the 40dp band", band.ringTop() - open.top + dp(40 + 12), pad[1], 1f);
     }
 
     @Test

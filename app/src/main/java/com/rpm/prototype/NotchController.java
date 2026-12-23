@@ -28,8 +28,7 @@ import java.util.concurrent.Executors;
 
 /**
  * The one island: reads the planner store when it changes and every few minutes, and redraws the pill and its two drops,
- * the task or habit island, or an alert island. Rendering the same frame twice does nothing, so window events and ticks
- * cost no relayout.
+ * the task or habit island, or an alert island. Rendering the same frame twice does nothing, so ticks cost no relayout.
  */
 final class NotchController implements NotchPill.Gestures {
     static final String TAG = "RpmNotch";
@@ -102,7 +101,7 @@ final class NotchController implements NotchPill.Gestures {
 
     void attach() {
         detach();
-        pill = new NotchPill(service, this, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY);
+        pill = new NotchPill(service, this, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY);
         IntentFilter filter = new IntentFilter(Intent.ACTION_SCREEN_OFF);
         filter.addAction(Intent.ACTION_SCREEN_ON);
         filter.addAction(Intent.ACTION_USER_PRESENT);
@@ -165,17 +164,10 @@ final class NotchController implements NotchPill.Gestures {
         render();
     }
 
-    /** A window changed somewhere on the phone: redraw only if lock, screen or orientation changed with it. */
-    void onWindowEvent() {
-        if (readEnvironment()) render();
-    }
-
-    private boolean readEnvironment() {
-        boolean wasLocked = locked, wasOn = screenOn, wasLandscape = landscape;
+    private void readEnvironment() {
         locked = service.getSystemService(KeyguardManager.class).isKeyguardLocked();
         screenOn = service.getSystemService(PowerManager.class).isInteractive();
         landscape = service.getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
-        return locked != wasLocked || screenOn != wasOn || landscape != wasLandscape;
     }
 
     void setExpanded(boolean expand) {

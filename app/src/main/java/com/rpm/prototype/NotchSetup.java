@@ -11,32 +11,32 @@ import android.provider.Settings;
 import android.content.SharedPreferences;
 import android.service.notification.StatusBarNotification;
 
-/** Says so in the shade when the notch is on in RPM but Android has RPM Notch off, so it never vanishes silently. */
+/** Starts the notch, or says so in the shade when it is on in RPM but Android does not let RPM appear on top. */
 final class NotchSetup {
     static final String CHANNEL = "rpm_notch_setup";
     static final int ID = 0x4e0c;
     static final long AGAIN_AFTER_MS = 6 * 60 * 60 * 1000L;
     static final String TITLE = "The notch is off in Android";
-    static final String TEXT = "Tap, then turn on RPM Notch.";
-    static final String DETAIL = "Tap, then turn on RPM Notch under Installed apps. "
-            + "Greyed out? Tap it once, then App info, the menu, Allow restricted settings.";
+    static final String TEXT = "Tap, then let RPM appear on top.";
+    static final String DETAIL = "Tap, then let RPM appear on top. "
+            + "Greyed out? Open App info, the menu, Allow restricted settings.";
     static final String APP_INFO = "App info";
     private static final String LAST_POSTED = "setup_posted_at";
 
     private NotchSetup() {}
 
-    /** Post when the notch is wanted but Android blocks it, unless it is showing or was posted in the last 6 hours. */
-    static boolean shouldPost(boolean notchOn, boolean serviceOn, boolean showing, long lastPosted, long now) {
-        return notchOn && !serviceOn && !showing && now - lastPosted >= AGAIN_AFTER_MS;
+    /** Post when the notch is wanted but Android does not allow it, unless it is showing or was posted in the last 6 hours. */
+    static boolean shouldPost(boolean notchOn, boolean allowed, boolean showing, long lastPosted, long now) {
+        return notchOn && !allowed && !showing && now - lastPosted >= AGAIN_AFTER_MS;
     }
 
     static void check(Context c) {
         try {
+            NotchService.sync(c);
             NotificationManager n = c.getSystemService(NotificationManager.class);
             boolean notchOn = NotchController.enabled(c);
-            boolean serviceOn = NotchAccessibilityService.isOn(c);
             SharedPreferences p = c.getSharedPreferences("notch", Context.MODE_PRIVATE);
-            if (!notchOn || serviceOn || NotchStepAside.pausedFor(c) != null) {
+            if (!notchOn || NotchService.allowed(c)) {
                 n.cancel(ID);
                 p.edit().remove(LAST_POSTED).apply();
                 return;
@@ -45,10 +45,10 @@ final class NotchSetup {
             if (!shouldPost(true, false, showing(n), p.getLong(LAST_POSTED, 0), now)) return;
             if (n.getNotificationChannel(CHANNEL) == null) {
                 NotificationChannel ch = new NotificationChannel(CHANNEL, "Notch setup", NotificationManager.IMPORTANCE_DEFAULT);
-                ch.setDescription("Tells you when Android has turned RPM Notch off.");
+                ch.setDescription("Tells you when Android does not let the notch show.");
                 n.createNotificationChannel(ch);
             }
-            PendingIntent open = PendingIntent.getActivity(c, ID, NotchAccessibilityService.settingsIntent(),
+            PendingIntent open = PendingIntent.getActivity(c, ID, NotchService.permissionIntent(c),
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
             n.notify(ID, new Notification.Builder(c, CHANNEL).setSmallIcon(R.drawable.ic_notification)
                     .setContentTitle(TITLE).setContentText(TEXT)

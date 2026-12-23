@@ -1,7 +1,7 @@
 // Copy of NotchPill, NotchContent, IslandView and IslandBand: one black island that morphs between the pill, the open island,
 // the alert islands and the receipt, with the band's ring and value travelling between them.
 import {S24} from './device.mjs';
-import {D, G, anchor, islandInset, pillRing, bandAt, fits, faceScale} from './notch-geometry.mjs';
+import {D, G, anchor, bandTop, islandInset, pillRing, bandAt, fits, faceScale} from './notch-geometry.mjs';
 import {el, glyph, button, face, title, line, pill, controls, row, rowValue, moreLine, circle, accent, lookOf, ICONS, INK} from './notch-parts.mjs';
 import {alertFace} from './notch-alert.mjs';
 import {alertChip, alertSpoken, receiptFace, manageFace, MARK} from './notch-change.mjs';
@@ -267,10 +267,11 @@ export function renderNotch(stage, opts) {
       next = build(fit.rows);
       next.toggleAttribute('data-short-title', fit.shortTitle);
       next.style.setProperty('--face-w', `${w}px`);
+      next.style.setProperty('--band-top', `${bandTop(h)}px`);
       settle(island, next, tried > 1 || same || first || instant);
       if (next.offsetHeight <= cap) break;
     }
-    geo = {x: islandInset(), w, h: Math.max(next.offsetHeight, h), r: G.RADIUS_DP};
+    geo = {x: islandInset(), w, h: Math.max(next.offsetHeight, h), r: G.RADIUS_DP, pill: h};
   }
   if (mode === 'pill') {
     next.style.setProperty('--face-w', `${geo.w}px`);

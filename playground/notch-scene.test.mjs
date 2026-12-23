@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {parseNotchData, today, hero, after} from './notch-day.mjs';
 import {notchScene, alertScene, WATER_SNOOZE, routineSnooze, PillPriority, controls, visibleRows, more, progress, heroValue} from './notch-scene.mjs';
-import {anchor, G, D, innerRadius, faceTop, bandAt, pillRing, fits, faceScale, islandInset} from './notch-geometry.mjs';
+import {anchor, G, D, innerRadius, bandTop, faceTop, bandAt, pillRing, fits, faceScale, islandInset} from './notch-geometry.mjs';
 import {S24} from './device.mjs';
 
 const at = local => new Date(local + ':00+05:30').getTime();
@@ -237,23 +237,25 @@ test('the island always offers Glass, as the primary or as a row that stays when
   }
 });
 
-test('margins are 16dp on all four sides and every inner corner is 36 less its inset', () => {
+test('margins are 16dp on the sides and below, the band clears the status bar, and every inner corner is 36 less its inset', () => {
   assert.equal(G.RADIUS_DP, 36);
   assert.equal(G.PAD_DP, 16);
   assert.equal(innerRadius(G.PAD_DP), 20);
   assert.equal(innerRadius(G.PAD_DP), G.CIRCLE_DP / 2);
   assert.equal(innerRadius(G.PAD_DP), G.CONTROL_DP / 2);
-  const island = {x: 12, w: 360};
-  const band = bandAt('open', island, 4);
+  const pillDp = anchor().pill / D, top = anchor().top / D;
+  const island = {x: 12, w: 360, pill: pillDp};
+  const band = bandAt('open', island, top);
   assert.equal(band.cx - band.d / 2 - island.x, 16);
-  assert.equal(band.cy - band.d / 2 - 4, 16);
+  assert.ok(band.cy - band.d / 2 >= S24.statusBarDp + 3.9, 'the clock and icons draw over the island above the band');
+  assert.equal(bandTop(8), 16, 'a short pill keeps the 16dp margin');
   assert.equal(island.x + island.w - band.valueRight, 16);
-  assert.equal(faceTop(), 16 + 40 + 12);
+  assert.equal(faceTop(pillDp), bandTop(pillDp) + 40 + 12);
   const css = readFileSync(new URL('./notch.css', import.meta.url), 'utf8');
   assert.match(css, /--radius: 36px;/);
   assert.match(css, /--pad: 16px;/);
   assert.match(css, /--inner: calc\(var\(--radius\) - var\(--pad\)\);/);
-  assert.match(css, /padding: calc\(var\(--pad\) \+ var\(--circle\) \+ 12px\) var\(--pad\) var\(--pad\);/);
+  assert.match(css, /padding: calc\(var\(--band-top\) \+ var\(--circle\) \+ 12px\) var\(--pad\) var\(--pad\);/);
   const pill = {x: 100, w: 140, h: 36};
   const ring = bandAt('pill', pill, 0);
   assert.equal(ring.d, 28);

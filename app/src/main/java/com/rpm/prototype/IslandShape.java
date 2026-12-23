@@ -8,7 +8,8 @@ package com.rpm.prototype;
 final class IslandShape {
     static final int MIN_INSET_DP = 4;
     static final int MAX_INSET_DP = 16;
-    static final int TOUCH_HEIGHT_DP = 48;
+    /** How far the pill's touch area reaches below the status bar, which keeps every touch on the bar itself. */
+    static final int TOUCH_BELOW_BAR_DP = 20;
     static final int SHADOW_SIDE_DP = 12;
     static final int SHADOW_BELOW_DP = 16;
     /**
@@ -46,7 +47,7 @@ final class IslandShape {
         int h = a.pillHeight;
         int w = left + right;
         int x = Math.max(dp(4, density), Math.min(a.centerX - left, displayWidth - w - dp(4, density)));
-        int touchBottom = Math.max(a.pillBottom(), a.centerY + dp(TOUCH_HEIGHT_DP, density) / 2);
+        int touchBottom = a.pillBottom() + dp(TOUCH_BELOW_BAR_DP, density);
         return new IslandShape(x, a.pillTop(), x + w, a.pillBottom(), h / 2f, 0f,
                 new Box(x, 0, x + w, touchBottom), dp(SHADOW_SIDE_DP, density), dp(SHADOW_BELOW_DP, density));
     }
@@ -115,9 +116,9 @@ final class IslandShape {
         return bottom - top;
     }
 
-    /** The window that holds everything drawn: the touch area and the shadow. */
+    /** The window that holds everything drawn: the body and its shadow, so a pill's ends with the status bar. */
     Box window() {
-        Box w = touch.union(Box.around(left, top, right, bottom));
+        Box w = Box.around(left, top, right, bottom);
         if (shadow > 0f) w = w.union(Box.around(left - shadowSide, top, right + shadowSide, bottom + shadowBelow));
         return new Box(w.left, Math.max(0, w.top), w.right, w.bottom);
     }

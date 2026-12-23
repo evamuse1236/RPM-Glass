@@ -218,7 +218,7 @@ public class NotchFrameTest {
         IslandShape island = IslandShape.island(s24, 1080, 600, d);
         int drop = NotchGeometry.dropHeight(s24.pillHeight, d);
         NotchGeometry.Band a = NotchGeometry.pill(pill, NotchGeometry.taskDrop(pill, drop, NotchGeometry.taskDropWidth(drop)), d, 15 * d);
-        NotchGeometry.Band b = NotchGeometry.island(island, d, 22 * d);
+        NotchGeometry.Band b = NotchGeometry.island(island, s24.pillHeight, d, 22 * d);
         NotchGeometry.Band start = NotchGeometry.Band.lerp(a, b, 0f);
         NotchGeometry.Band end = NotchGeometry.Band.lerp(a, b, 1f);
         NotchGeometry.Band mid = NotchGeometry.Band.lerp(a, b, 0.5f);

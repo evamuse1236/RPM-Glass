@@ -21,8 +21,9 @@ import com.rpm.prototype.NotchFrame.Mode;
 
 /**
  * The overlay windows. The island draws in one pinned to the top-left corner at full width, so a morph only changes its
- * height and never its position. While the pill shows, that window takes no touches and a small touch window over each
- * drop passes taps and swipes to it, so taps beside the pill reach the app. A frame already on screen is skipped.
+ * height and never its position. Android fades an overlay that takes no touches to 80% and drops an app's touches under
+ * one that is opaque, so the window always takes touches, and while the pill shows it ends with the status bar. A small
+ * touch window over each drop reaches below the bar and passes taps and swipes on. A frame already on screen is skipped.
  */
 final class NotchPill implements IslandView.Listener {
     interface Gestures {
@@ -42,7 +43,7 @@ final class NotchPill implements IslandView.Listener {
     private final IslandWindow plan = new IslandWindow();
     private IslandView island;
     private WindowManager.LayoutParams lp;
-    private boolean touchable;
+    private boolean closesOutside;
     private final Pad[] pads = new Pad[2];
     private NotchFrame.Side downSide = NotchFrame.Side.TASK;
     private IslandShape target;
@@ -129,6 +130,7 @@ final class NotchPill implements IslandView.Listener {
             int w = displayWidth - 2 * IslandShape.inset(anchor, density);
             int cap = Math.round(displayHeight() * NotchGeometry.MAX_HEIGHT_SHARE);
             face = null;
+            content.parts.pillHeight(h);
             for (NotchGeometry.Fit fit : NotchGeometry.fits(f.mode == Mode.OPEN)) {
                 content.parts.shortTitles(fit.shortTitle);
                 face = face(f, actions, fit.rows, h);
@@ -138,21 +140,21 @@ final class NotchPill implements IslandView.Listener {
             content.parts.shortTitles(false);
             shape = IslandShape.island(anchor, displayWidth, Math.max(face.getMeasuredHeight(), h), density);
             ms = motion.morphMs(true);
-            bandAt = NotchGeometry.island(shape, density, band.valueSp * scaled);
+            bandAt = NotchGeometry.island(shape, h, density, band.valueSp * scaled);
         }
         RectF faceAt = new RectF(shape.left, shape.top, shape.right, shape.bottom);
 
         boolean first = island == null;
-        boolean wantTouch = f.mode != Mode.PILL;
+        boolean outside = f.mode != Mode.PILL;
         Box window = IslandWindow.stage(shape.window(), displayWidth);
         Box toward = first ? null : island.windowToward(shape);
         Box drawn = toward == null ? window : IslandWindow.stage(toward, displayWidth);
         Box resize = plan.begin(key, window, drawn, !first && ValueAnimator.areAnimatorsEnabled());
-        if (first && !attach(window, wantTouch)) {
+        if (first && !attach(window, outside)) {
             plan.forget();
             return;
         }
-        if (!first) applyWindow(resize, wantTouch);
+        if (!first) applyWindow(resize, outside);
         placePads(taskPad, habitPad, f.spoken(NotchFrame.Side.TASK), f.spoken(NotchFrame.Side.HABIT));
         boolean meter = meter(f);
         boolean fade = !first && f.mode != shownMode && !(meter && (shownMeter || shownMode == Mode.HABIT));
@@ -230,7 +232,7 @@ final class NotchPill implements IslandView.Listener {
     public void onSettled() {
         if (island == null || target == null) return;
         Box settled = plan.settle(IslandWindow.stage(target.window(), displayWidth()));
-        if (settled != null) applyWindow(settled, touchable);
+        if (settled != null) applyWindow(settled, closesOutside);
     }
 
     private WindowManager.LayoutParams overlay(Box bounds, int flags, String title) {
@@ -253,14 +255,15 @@ final class NotchPill implements IslandView.Listener {
         return p;
     }
 
-    private static int touchFlags(boolean touchable) {
-        return touchable ? WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH : WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+    /** An open island closes on a tap outside it, so its window hears of one. */
+    private static int outsideFlag(boolean outside) {
+        return outside ? WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH : 0;
     }
 
-    private boolean attach(Box bounds, boolean wantTouch) {
+    private boolean attach(Box bounds, boolean outside) {
         island = new IslandView(context, this);
-        touchable = wantTouch;
-        lp = overlay(bounds, touchFlags(wantTouch), "RPM notch");
+        closesOutside = outside;
+        lp = overlay(bounds, outsideFlag(outside), "RPM notch");
         try {
             wm.addView(island, lp);
             return true;
@@ -272,9 +275,9 @@ final class NotchPill implements IslandView.Listener {
         }
     }
 
-    /** Resizes the drawing window when {@code bounds} is set, and lets it take touches only when {@code wantTouch}. */
-    private void applyWindow(Box bounds, boolean wantTouch) {
-        if (island == null || (bounds == null && wantTouch == touchable)) return;
+    /** Resizes the drawing window when {@code bounds} is set, and lets it hear taps outside it when {@code outside}. */
+    private void applyWindow(Box bounds, boolean outside) {
+        if (island == null || (bounds == null && outside == closesOutside)) return;
         if (bounds != null) {
             lp.x = bounds.left;
             lp.y = bounds.top;
@@ -282,8 +285,8 @@ final class NotchPill implements IslandView.Listener {
             lp.height = bounds.height();
             placement = "window " + bounds + " · via " + cutoutSource;
         }
-        lp.flags = (lp.flags & ~touchFlags(true) & ~touchFlags(false)) | touchFlags(wantTouch);
-        touchable = wantTouch;
+        lp.flags = (lp.flags & ~outsideFlag(true)) | outsideFlag(outside);
+        closesOutside = outside;
         wm.updateViewLayout(island, lp);
     }
 
