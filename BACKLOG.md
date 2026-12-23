@@ -109,3 +109,9 @@ The 2026-11-16 bug and architecture gauntlet (PR #25, log in `docs/gauntlet/2026
 - **Deploy Convex first.** The server changes (redaction at ingestion, diagnostics errors, the user's zone and the time of the tap for website commands, snapshot limits, merge trimming, a new optional `webCommands.fromRevision` field) take effect only after `npm run web:deploy-prod`.
 - **Then republish the website.** `npm run web:stage`, deploy through the Sites plugin, then `npm run web:published`. Order matters: the new website sends a `timezone` on plan and Undo commands, and the old server refuses it. From a browser in India the zone is left out, so either order works there; from any other zone the old server would refuse every website edit until Convex is deployed.
 - **Check the native fixes on the phone.** The emulator scenarios passed on GitHub, but no scenario drives alarms, the alert ledger, the Next up widget or a restore. A real alarm with a 30 minute lead, snoozed and then dismissed, and one "Check alerts" in Settings, would cover the riskiest changes.
+
+## 2026-12-23 · Name the Java test that fails now and then on GitHub
+One of about 286 JUnit tests failed on 2026-12-23 (run 51313165923) and on 2026-12-04 (run 47358487008), and the log does not name it. The 2026-12-23 run passed on a rerun with no code change, and it passed here in UTC and on two cores. Idea: turn on Gradle `testLogging` for failures, so the next one names itself.
+
+## 2026-12-23 · Overlay notch: two cases to check on the phone
+The notch is an app overlay since 0.54. Apps such as GPay may hide it, but `AlarmHeadsUp` still counts it as showing, so an alarm that rings there gets the quiet notification and no pop-up. In a full-screen app the pill's window covers the top strip and may take taps there. Open question: can the notch tell that Android has hidden it?
