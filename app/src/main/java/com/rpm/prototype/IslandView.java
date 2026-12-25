@@ -226,7 +226,7 @@ final class IslandView extends ViewGroup {
     private View swap(View old, View next, RectF at, boolean fade, NotchMotion motion) {
         if (old == next) return old;
         long t = SystemClock.uptimeMillis();
-        float scale = motion.moves ? ValueAnimator.getDurationScale() : 1f;
+        float scale = motion.moves ? NotchMotion.systemScale() : 1f;
         if (old != null) {
             disable(old);
             dropFades(old);

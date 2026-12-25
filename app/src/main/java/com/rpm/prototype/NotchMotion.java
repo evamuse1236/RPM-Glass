@@ -46,6 +46,11 @@ final class NotchMotion {
         return new NotchMotion(animatorsOn);
     }
 
+    /** Android's own animation speed setting. It can only be read from Android 13, so older phones count as normal speed. */
+    static float systemScale() {
+        return android.os.Build.VERSION.SDK_INT >= 33 ? android.animation.ValueAnimator.getDurationScale() : 1f;
+    }
+
     long morphMs(boolean opening) {
         return moves ? (opening ? OPEN_MS : CLOSE_MS) : 0;
     }

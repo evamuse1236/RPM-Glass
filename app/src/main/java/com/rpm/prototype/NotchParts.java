@@ -126,7 +126,7 @@ final class NotchParts {
         TextView t = text(s, sp, color, weight);
         t.setSingleLine(false);
         t.setMaxLines(fontScale() >= MAX_TEXT ? normal + 2 : largeText() ? normal + 1 : normal);
-        t.setBreakStrategy(Layout.BREAK_STRATEGY_SIMPLE);
+        t.setBreakStrategy(android.graphics.text.LineBreaker.BREAK_STRATEGY_SIMPLE);
         t.setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE);
         t.setLineSpacing(0f, 1.15f);
         return t;

@@ -1,10 +1,5 @@
 # Backlog
 
-## 2026-12-25 The notch would crash on Android 12 and older
-- What: `ValueAnimator.getDurationScale()` (IslandBand.java:137, IslandView.java:229, NotchHabitViews.java:123) exists only from Android 13. Guard it with `Build.VERSION.SDK_INT >= 33 ? ... : 1f`. Also use `LineBreaker.BREAK_STRATEGY_SIMPLE` in NotchParts.java:129.
-- Why: `scripts/build-debug.sh` stops on these 4 lint errors, and the app allows Android 8. The S24 FE is not affected. Found by a cloud test; the fix built cleanly on a copy.
-- Open questions: needs one look at the notch on an emulator. Should the GitHub test workflow run lint too?
-
 ## 2026-12-23 Hide the clock while the notch is open
 - What: when the notch opens, hide the clock, Wi-Fi, signal and sound icons through Android's `icon_blacklist` setting, and put the old value back when it closes.
 - Why: the overlay notch sits under the status bar, so the clock shows on top of it. Tried by hand on the S24 FE on 2026-12-23: those icons go and come back. The battery and notification icons stay. Evidence: `lab/2026-12-notch-lab/README.md`.
@@ -150,6 +145,7 @@ The `notch-island` emulator scenario fails on main since 2026-11-01 (b943f9b, ru
 
 ## Done
 
+- 2026-12-25 The notch no longer crashes on Android 12 and older: the animation speed is read only from Android 13 (`NotchMotion.systemScale()`). Lint and both APKs build. UNVERIFIED: the look on an old-Android emulator.
 ### 2026-10-28 · Voice: Blocks in Areas, Block order (done 2026-10-28, branch `feat/voice-backlog`)
 Decided: voice reaches an Area through Goals (no direct link); Blocks keep their deadline order, and voice explains it instead of reordering. Built `save_goal`, `delete_goal` and `save_project goalId`. Live eval: 4 of 4 right.
 

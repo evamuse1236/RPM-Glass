@@ -1,6 +1,5 @@
 package com.rpm.prototype;
 
-import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
@@ -134,7 +133,7 @@ final class IslandBand {
     }
 
     private long scaled(long ms) {
-        return motion.moves ? Math.round(ms * ValueAnimator.getDurationScale()) : ms;
+        return motion.moves ? Math.round(ms * NotchMotion.systemScale()) : ms;
     }
 
     private int valueColor() {

@@ -120,7 +120,7 @@ final class NotchHabitViews {
                 return;
             }
             boolean moving = startedAt > 0 && from != to && ValueAnimator.areAnimatorsEnabled();
-            long elapsed = moving ? Math.round((SystemClock.uptimeMillis() - startedAt) / Math.max(0.01f, ValueAnimator.getDurationScale())) : GlassTip.MS;
+            long elapsed = moving ? Math.round((SystemClock.uptimeMillis() - startedAt) / Math.max(0.01f, NotchMotion.systemScale())) : GlassTip.MS;
             art.water(canvas, getWidth() / 2f, getHeight() / 2f, size, goal, from, to, GlassTip.at(elapsed));
             if (elapsed < GlassTip.MS) postInvalidateOnAnimation();
         }
