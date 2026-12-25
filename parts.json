@@ -2,6 +2,7 @@
   "glue": {
     "roots": [
       "vitest.config.ts",
+      "scripts/cloud-prep.sh",
       "scripts/verify.sh",
       "scripts/parts.mjs",
       "scripts/parts.test.mjs",
